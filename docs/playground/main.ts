@@ -3,15 +3,16 @@
  * documentation (`docs/api/playground/`). Everything runs in the browser.
  */
 import { ElecMap } from "../../src";
-import type { Panel, PlotOptions } from "../site/plot";
+import type { PlotOptions } from "../site/plot";
 import type { PanelContext } from "./panels/context";
 import { dcPanel } from "./panels/dc";
 import { impedancePanel } from "./panels/impedance";
 import { transferPanel } from "./panels/transfer";
+import { transientPanel } from "./panels/transient";
 import { Editor, emptyDrawing, fromCircuit } from "./editor";
 import type { Drawing } from "./editor";
 import { EXAMPLES } from "./examples";
-import { esc, message, option, parseNumber, si, spice } from "./format";
+import { esc, message, spice } from "./format";
 import type { Tab } from "./examples";
 import { STRINGS } from "./i18n";
 import { figure as plotFigure, onPlotLeave, onPlotMove, plotRegistry } from "./plots";
@@ -432,7 +433,7 @@ function renderPanel(): void {
     panel.innerHTML = {
       dc: (c: ElecMap) => dcPanel(c, panelContext()),
       transfer: (c: ElecMap) => transferPanel(c, panelContext()),
-      transient: transientPanel,
+      transient: (c: ElecMap) => transientPanel(c, panelContext()),
       impedance: (c: ElecMap) => impedancePanel(c, panelContext()),
     }[state.tab](circuit);
   } catch (err) {
@@ -440,73 +441,6 @@ function renderPanel(): void {
   }
   renderMath(panel);
   highlight();
-}
-
-// Transient ---------------------------------------------------------------
-
-function defaultStop(c: ElecMap): number {
-  // A few time constants of the slowest pole, else 10 ms.
-  try {
-    const H = c.transferFunction({ output: state.traces[0] ?? state.output });
-    const taus = H.timeConstants().filter((x) => Number.isFinite(x) && x > 0);
-    if (taus.length > 0) return Number((5 * Math.max(...taus)).toPrecision(1));
-  } catch {
-    /* no transfer function */
-  }
-  return 10e-3;
-}
-
-function transientPanel(c: ElecMap): string {
-  if (state.tStop === "") state.tStop = spice(defaultStop(c));
-  const tStop = parseNumber(state.tStop) ?? 1e-3;
-  const step = parseNumber(state.tStep);
-  const nodes = c.nodes();
-  const ids = c
-    .components()
-    .filter((x) => x.type !== "coupling")
-    .map((x) => x.id);
-  const check = (list: string[], key: string, value: string) =>
-    `<label class="pg-check"><input type="checkbox" data-list="${key}" value="${esc(value)}"${
-      list.includes(value) ? " checked" : ""
-    }><code>${esc(value)}</code></label>`;
-  const controls = `
-<div class="pg-controls">
-  <label>${t.tStop}<input data-bind="tStop" value="${esc(state.tStop)}" size="7"> s</label>
-  <label>${t.tStep}<input data-bind="tStep" placeholder="${spice(tStop / 1000)}" value="${esc(state.tStep)}" size="7"> s</label>
-  <label>${t.method}<select data-bind="method">${(["gear2", "trap", "euler"] as const)
-    .map((m) => option(m, m, state.method))
-    .join("")}</select></label>
-</div>
-<div class="pg-traces">
-  <div><span>${t.voltages}</span>${nodes.map((n) => check(state.traces, "traces", n)).join("")}</div>
-  <div><span>${t.currents}</span>${ids.map((id) => check(state.currents, "currents", id)).join("")}</div>
-</div>`;
-  if (state.traces.length === 0 && state.currents.length === 0) {
-    return `${controls}<p class="pg-note">${t.pickTrace}</p>`;
-  }
-  const result = c.transient({
-    tStop,
-    method: state.method,
-    ...(step !== undefined && step > 0 ? { tStep: Math.max(step, tStop / 20000) } : {}),
-  });
-  const x = result.time;
-  const panels: Panel[] = [];
-  const units: [string, number][] = [];
-  if (state.traces.length > 0) {
-    panels.push({
-      series: state.traces.map((n) => ({ x, y: result.voltage(n), label: `V(${n})` })),
-      yLabel: t.voltageAxis,
-    });
-    units.push(["V", 4]);
-  }
-  if (state.currents.length > 0) {
-    panels.push({
-      series: state.currents.map((id) => ({ x, y: result.current(id), label: `I(${id})` })),
-      yLabel: t.currentAxis,
-    });
-    units.push(["A", 4]);
-  }
-  return `${controls}${figure({ xLabel: t.time, xFormat: (v) => si(v, "s", 3), panels }, units)}`;
 }
 
 // ------------------------------------------------------------------ plots
