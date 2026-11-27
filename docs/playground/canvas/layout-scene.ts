@@ -35,7 +35,7 @@ export function partOf(c: PlacedComponent): Part {
   return { id: c.id, kind, ...anchorOf(kind, c), dir, value: "" };
 }
 
-/** Everything to draw for an engine layout, in world pixels. No free pins, no labels. */
+/** Everything to draw for an engine layout, in world pixels. No free pins, no labels, no selection. */
 export function layoutScene(layout: SchematicLayout, opts: LayoutSceneOptions): Scene {
   const nodes = opts.highlight?.nodes;
   const parts = opts.highlight?.parts;
@@ -71,5 +71,6 @@ export function layoutScene(layout: SchematicLayout, opts: LayoutSceneOptions): 
       hl: lit(nodeAt(g)),
     })),
     labels: [],
+    outlines: [],
   };
 }
