@@ -12,6 +12,8 @@ export interface Call {
   cap: CanvasLineCap;
   join: CanvasLineJoin;
   alpha: number;
+  font: string;
+  align: CanvasTextAlign;
   dash: number[];
   transform: M;
 }
@@ -24,6 +26,9 @@ export class Recorder implements Ctx2D {
   lineCap: CanvasLineCap = "butt";
   lineJoin: CanvasLineJoin = "miter";
   globalAlpha = 1;
+  font = "";
+  textAlign: CanvasTextAlign = "start";
+  textBaseline: CanvasTextBaseline = "alphabetic";
   calls: Call[] = [];
   transform: M = [1, 0, 0, 1, 0, 0];
   dash: number[] = [];
@@ -38,6 +43,8 @@ export class Recorder implements Ctx2D {
       cap: this.lineCap,
       join: this.lineJoin,
       alpha: this.globalAlpha,
+      font: this.font,
+      align: this.textAlign,
       dash: this.dash,
       transform: this.transform,
     });
@@ -66,6 +73,12 @@ export class Recorder implements Ctx2D {
   }
   rect(...a: number[]): void {
     this.log("rect", a);
+  }
+  roundRect(...a: number[]): void {
+    this.log("roundRect", a);
+  }
+  fillText(text: string, x: number, y: number): void {
+    this.log("fillText", [text, x, y]);
   }
   stroke(p?: PathLike): void {
     this.log("stroke", p ? [p] : []);

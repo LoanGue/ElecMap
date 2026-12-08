@@ -21,6 +21,7 @@ const PALETTE: Palette = {
   accent: "accent",
   hl: "hl",
   card: "card",
+  soft: "soft",
 };
 const VIEW: Viewport = { width: 400, height: 300 };
 const NO_PARTS: Scene = {
