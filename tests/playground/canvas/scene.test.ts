@@ -54,8 +54,9 @@ describe("canvas scene", () => {
     const sprites = new SpriteCache();
     const p: Part = { ...R1, x: 3, y: 5 };
     const [sym] = scene({ ...emptyDrawing(), parts: [p] }, opts({ sprites })).symbols;
-    const { anchor } = sprites.get(sym!.key);
-    expect(sym!.translate).toEqual({ x: 3 * CELL - anchor.x, y: 5 * CELL - anchor.y });
+    if (!sym) throw new Error("symbol missing");
+    const { anchor } = sprites.get(sym.key);
+    expect(sym.translate).toEqual({ x: 3 * CELL - anchor.x, y: 5 * CELL - anchor.y });
   });
 
   it("puts dots where three arms meet and on live user nodes only", () => {
