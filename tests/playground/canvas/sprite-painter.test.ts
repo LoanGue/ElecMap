@@ -119,13 +119,15 @@ describe("canvas sprite painter", () => {
   });
 
   it("relies on sprite transforms scaling both axes alike", () => {
-    // Stroke widths divide by sqrt(|det|), exact only for uniform scales and rotations.
+    // Stroke widths divide by sqrt(|det|), exact only when both axes scale alike.
     for (const kind of KINDS)
       for (const orientation of ["right", "down", "left", "up"] as const)
         for (const style of ["iec", "ansi"] as const)
           for (const op of buildSprite({ kind, orientation, style, variant: "" }).ops) {
+            // Orthogonal columns of equal length: rotations, uniform scales and mirrors.
             const [a, b, c, d] = op.transform;
-            expect(Math.abs(a - d) + Math.abs(b + c)).toBeCloseTo(0, 9);
+            expect(a * a + b * b).toBeCloseTo(c * c + d * d, 9);
+            expect(a * c + b * d).toBeCloseTo(0, 9);
           }
   });
 });
