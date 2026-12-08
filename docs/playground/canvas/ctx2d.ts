@@ -34,4 +34,4 @@ export interface Ctx2D {
 }
 
 /** Stroke widths in screen pixels, as in the SVG editor (`non-scaling-stroke`). */
-export const STROKE = { line: 2, pin: 1.5, label: 1.2 };
+export const STROKE = { line: 2, pin: 1.5, label: 1.2, outline: 1.5, selectedWire: 6 };
