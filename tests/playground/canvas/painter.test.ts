@@ -171,7 +171,7 @@ describe("canvas painter", () => {
     expect(ctx.named("arc").some((c) => c.args[0] === 0)).toBe(true);
   });
 
-  it("draws label markers, then text with label tags, above the free pins", () => {
+  it("draws labels, text, outlines, the wire preview and the ghost last, in that order", () => {
     const d: Drawing = { ...small(), labels: [{ x: 8, y: 0, name: "out" }] };
     const s = scene(d, {
       style: "iec",
@@ -207,6 +207,10 @@ describe("canvas painter", () => {
       "fill:soft",
       "stroke:accent",
       "text:out",
+      "roundRect:accent",
+      "stroke:accent",
+      "stroke:accent",
+      "stroke:wire",
     ]);
   });
 });
