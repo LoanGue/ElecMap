@@ -56,7 +56,10 @@ export const RADIUS = { junction: 0.17 * CELL, pin: 3.5 };
 /** Grid dots on the grid points of the visible area, skipped when too dense. */
 function grid(ctx: Ctx2D, { camera, viewport, palette }: PaintInput): void {
   if (CELL * camera.scale < GRID.minSpacing) return;
-  const b = visibleWorld(camera, viewport);
+  // Widened by a dot's radius so dots cut by the edge are drawn too.
+  const v = visibleWorld(camera, viewport);
+  const r = GRID.radius;
+  const b = { minX: v.minX - r, minY: v.minY - r, maxX: v.maxX + r, maxY: v.maxY + r };
   const pts: Pt[] = [];
   for (let i = Math.ceil(b.minX / CELL); i <= Math.floor(b.maxX / CELL); i++)
     for (let j = Math.ceil(b.minY / CELL); j <= Math.floor(b.maxY / CELL); j++)
