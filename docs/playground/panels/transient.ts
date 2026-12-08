@@ -1,8 +1,9 @@
 /**
  * Transient panel: the stop time, step and method inputs, the voltage and
- * current checkboxes, and the plot of the checked traces over time. Pure:
- * everything comes from the circuit and the panel context, and the panel is
- * returned as HTML.
+ * current checkboxes, and the plot of the checked traces over time, built
+ * from the circuit and the panel context and returned as HTML. Not pure:
+ * `transientPanel` writes the default stop time into `ctx.state.tStop` when
+ * the input is empty, so the input shows it.
  */
 import type { ElecMap } from "../../../src";
 import type { Panel } from "../../site/plot";
