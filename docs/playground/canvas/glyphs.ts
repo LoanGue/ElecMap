@@ -32,3 +32,9 @@ export function groundPath(ctx: Ctx2D, x: number, y: number): void {
     ctx.lineTo(x + w * CELL, y + dy * CELL);
   }
 }
+
+/** Open polyline through `pts`. */
+export function polylinePath(ctx: Ctx2D, pts: readonly Pt[]): void {
+  ctx.beginPath();
+  pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+}

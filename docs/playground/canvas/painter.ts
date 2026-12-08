@@ -1,7 +1,7 @@
 /**
  * Painter of the canvas editor: replays a scene (scene.ts) and its text
  * (scene-text.ts) on a 2D context, bottom to top: grid, wires, junctions,
- * grounds, symbols, free pins, labels and text. The
+ * grounds, symbols, free pins, labels, text, then the editing overlays. The
  * context, the `Path2D` factory and the theme palette are injected. Strokes
  * keep a constant screen width; dots and glyphs are in world pixels and
  * follow the zoom, as in the SVG editor.
@@ -12,6 +12,7 @@ import { STROKE } from "./ctx2d";
 import type { Ctx2D, PathFactory } from "./ctx2d";
 import { dotsPath, groundPath } from "./glyphs";
 import { labelMarkers, texts } from "./paint-labels";
+import { ghost, outlines, preview } from "./paint-overlays";
 import type { Scene } from "./scene";
 import type { TextItem } from "./scene-text";
 import { createSpritePainter } from "./sprite-painter";
@@ -143,6 +144,9 @@ export function createPainter(path: PathFactory) {
     freePins(ctx, input);
     labelMarkers(ctx, input);
     texts(ctx, input);
+    outlines(ctx, input);
+    preview(ctx, input);
+    ghost(ctx, input, drawSprite, { device, scale: input.camera.scale, at: { x: 0, y: 0 } });
   }
 
   return { paint };
