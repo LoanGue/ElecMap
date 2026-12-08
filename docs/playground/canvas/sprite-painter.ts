@@ -29,7 +29,7 @@ export interface Inks {
   wire: string;
 }
 
-/** Scale factor of a matrix (uniform scale and rotation only, as in the sprites). */
+/** Scale factor of a matrix whose axes scale alike (rotations, uniform scales, mirrors). */
 const scaleOf = (m: Matrix): number => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
 
 /** Builds the sprite drawer; it leaves the device transform and no dash behind. */

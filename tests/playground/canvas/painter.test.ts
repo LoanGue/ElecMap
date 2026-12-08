@@ -6,6 +6,7 @@ import type { PathLike } from "../../../docs/playground/canvas/ctx2d";
 import { createPainter, RADIUS } from "../../../docs/playground/canvas/painter";
 import type { PaintInput, Palette } from "../../../docs/playground/canvas/painter";
 import { scene } from "../../../docs/playground/canvas/scene";
+import { sceneText } from "../../../docs/playground/canvas/scene-text";
 import type { Scene } from "../../../docs/playground/canvas/scene";
 import { CELL, SpriteCache } from "../../../docs/playground/canvas/sprites";
 import { multiply } from "../../../docs/playground/canvas/svg-ops";
@@ -21,6 +22,7 @@ const PALETTE: Palette = {
   accent: "accent",
   hl: "hl",
   card: "card",
+  soft: "soft",
 };
 const VIEW: Viewport = { width: 400, height: 300 };
 const NO_PARTS: Scene = {
@@ -161,5 +163,50 @@ describe("canvas painter", () => {
     expect(sets.slice(2, -1)).toEqual(ops.map((op) => multiply(place, op.transform)));
     // Back to the plain world transform for what follows.
     expect(sets[sets.length - 1]).toEqual(world);
+  });
+
+  it("draws grid dots just outside the view that the edge cuts", () => {
+    // The view starts at x = 0.5: the dots of column 0 still show half a pixel.
+    const ctx = paint({ scene: NO_PARTS, camera: { scale: 1, x: -0.5, y: 0 } });
+    expect(ctx.named("arc").some((c) => c.args[0] === 0)).toBe(true);
+  });
+
+  it("draws label markers, then text with label tags, above the free pins", () => {
+    const d: Drawing = { ...small(), labels: [{ x: 8, y: 0, name: "out" }] };
+    const s = scene(d, {
+      style: "iec",
+      sprites,
+      selection: { kind: "part", id: "R1" },
+      preview: [
+        { x: 8, y: 0 },
+        { x: 8, y: 2 },
+      ],
+      ghost: { kind: "ground", at: { x: 10, y: 2 } },
+    });
+    const text = sceneText(d, s, {
+      labelOf: (p) => ({ name: p.id, value: p.value }),
+      measure: (t) => t.length * 7,
+    });
+    const ctx = paint({ scene: s, text, camera: { scale: 0.3, x: 0, y: 0 } });
+    const after = ctx.calls.slice(ctx.calls.findIndex((c) => c.fill === "card"));
+    const steps = after
+      .filter((c) => ["fill", "stroke", "fillText", "roundRect"].includes(c.name))
+      .map((c) =>
+        c.name === "fillText"
+          ? `text:${String(c.args[0])}`
+          : `${c.name}:${String(c.name === "fill" ? c.fill : c.stroke)}`,
+      );
+    expect(steps).toEqual([
+      "fill:card",
+      "stroke:accent",
+      "fill:accent",
+      "stroke:accent",
+      "text:R1",
+      "text:1k",
+      "roundRect:accent",
+      "fill:soft",
+      "stroke:accent",
+      "text:out",
+    ]);
   });
 });
