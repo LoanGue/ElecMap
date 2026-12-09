@@ -5,7 +5,7 @@
  * editor.ts). Each item has a box, the edit target for hit testing. Strings
  * and text widths are injected: no DOM, no canvas.
  */
-import type { Drawing, Part } from "../model";
+import type { Drawing, Part, TextBox } from "../model";
 import { placed } from "../symbols";
 import type { Scene } from "./scene";
 import { CELL } from "./sprites";
@@ -27,7 +27,9 @@ export interface Box {
 
 /** What a text belongs to and which of its strings it shows. */
 export type TextOwner =
-  { kind: "part"; id: string; role: "name" | "value" } | { kind: "label"; index: number };
+  | { kind: "part"; id: string; role: "name" | "value" }
+  | { kind: "label"; index: number }
+  | { kind: "text"; index: number };
 
 /** A line of text. The text is never rotated: the SVG editor keeps it upright. */
 export interface TextItem {
@@ -54,6 +56,52 @@ export interface TextOptions {
 export const NAME_FONT: TextFont = { family: "sans", weight: 600, size: 12 };
 export const VALUE_FONT: TextFont = { family: "sans", weight: 400, size: 12 };
 export const LABEL_FONT: TextFont = { family: "mono", weight: 600, size: 12 };
+export const TEXT = {
+  font: { family: "sans", weight: 400, size: 13 } as TextFont,
+  line: 17,
+  maxWidth: 260,
+  pad: 4,
+};
+
+/** Wraps `text` on manual line breaks and at `maxWidth` (splitting overlong words by character). */
+export function wrapText(text: string, maxWidth: number, measure: (s: string) => number): string[] {
+  const out: string[] = [];
+  for (const para of text.split(/\r?\n/)) {
+    let line = "";
+    for (const word of para.split(" ")) {
+      const next = line === "" ? word : `${line} ${word}`;
+      if (measure(next) <= maxWidth) line = next;
+      else {
+        if (line !== "") out.push(line);
+        line = "";
+        for (const piece of measure(word) <= maxWidth ? [word] : [...word]) {
+          if (line !== "" && measure(line + piece) > maxWidth) {
+            out.push(line);
+            line = piece;
+          } else line += piece;
+        }
+      }
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+/** Wrapped lines and padded bounding box of a text annotation, in world pixels. */
+export function textBox(item: TextBox, measure: (line: string) => number) {
+  const lines = wrapText(item.text, TEXT.maxWidth, measure);
+  const w = Math.max(TEXT.font.size, ...lines.map(measure));
+  const p = TEXT.pad;
+  return {
+    lines,
+    box: {
+      x: r(item.x * CELL - p),
+      y: r(item.y * CELL - p),
+      width: r(w + 2 * p),
+      height: r(lines.length * TEXT.line + 2 * p),
+    } as Box,
+  };
+}
 
 const r = (n: number): number => Math.round(n * 100) / 100;
 
@@ -114,6 +162,22 @@ function labelText(name: string, at: Scene["labels"][number], opts: TextOptions)
   };
 }
 
+function noteText(item: TextBox, index: number, opts: TextOptions): TextItem[] {
+  const { lines, box: b } = textBox(item, (s) => opts.measure(s, TEXT.font));
+  const x = r(item.x * CELL);
+  const top = item.y * CELL + TEXT.font.size;
+  return lines.map((text, i) => ({
+    owner: { kind: "text", index },
+    text,
+    x,
+    y: r(top + i * TEXT.line),
+    align: "start",
+    font: TEXT.font,
+    hl: false,
+    box: b,
+  }));
+}
+
 /** Text items of `d`, its highlight flags taken from its scene `s`. */
 export function sceneText(d: Drawing, s: Scene, opts: TextOptions): TextItem[] {
   const hl = new Map(s.symbols.map((q) => [q.id, q.hl]));
@@ -123,5 +187,6 @@ export function sceneText(d: Drawing, s: Scene, opts: TextOptions): TextItem[] {
       const l = d.labels[m.index];
       return l ? [labelText(l.name, m, opts)] : [];
     }),
+    ...d.texts.flatMap((item, index) => noteText(item, index, opts)),
   ];
 }

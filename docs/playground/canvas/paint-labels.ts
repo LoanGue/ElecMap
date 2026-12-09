@@ -40,6 +40,7 @@ export function labelMarkers(ctx: Ctx2D, { scene, palette, camera }: PaintInput)
 function inkOf(t: TextItem, palette: Palette): string {
   if (t.hl) return palette.hl;
   if (t.owner.kind === "label") return palette.accent;
+  if (t.owner.kind === "text") return palette.fg;
   return t.owner.role === "value" ? palette.muted : palette.fg;
 }
 

@@ -1172,6 +1172,7 @@ body.pg-resizing {
   stroke: var(--accent);
 }
 .ed-canvas {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -1194,7 +1195,11 @@ body.pg-resizing {
 .ed-canvas.ed-on-pin {
   cursor: crosshair;
 }
-.ed-canvas[data-tool="select"] g[data-id] {
+.ed-canvas[data-tool="text"] {
+  cursor: text;
+}
+.ed-canvas[data-tool="select"] g[data-id],
+.ed-canvas[data-tool="select"] .ed-note {
   cursor: move;
 }
 .ed-dot {
@@ -1261,6 +1266,31 @@ body.pg-resizing {
 .ed-label.hl rect,
 .ed-label.hl path {
   stroke: var(--fig-hl);
+}
+.ed-note text {
+  fill: var(--fig-fg);
+  font-size: 13px;
+  white-space: pre;
+}
+.ed-inline {
+  position: absolute;
+  border: 1.5px dashed var(--accent);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fig-fg);
+  font-family: inherit;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+}
+.ed-props textarea {
+  width: 18rem;
+  padding: 0.25rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
 }
 .ed-status {
   min-height: 1.2rem;
