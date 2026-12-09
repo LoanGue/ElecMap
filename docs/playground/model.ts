@@ -108,11 +108,7 @@ export function normalizeDrawing(raw: unknown): Drawing {
     grounds: list(d.grounds),
     labels: list(d.labels),
     texts: list<TextBox>(d.texts).filter(
-      (t) =>
-        typeof t?.x === "number" &&
-        typeof t.y === "number" &&
-        typeof t.text === "string" &&
-        t.text.trim() !== "",
+      (t) => typeof t?.x === "number" && typeof t.y === "number" && cleanName(t.text) !== undefined,
     ),
     nodes: list(d.nodes),
     directives: typeof d.directives === "string" ? d.directives : "",

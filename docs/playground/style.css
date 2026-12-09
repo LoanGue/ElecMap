@@ -133,7 +133,8 @@ a {
 
 button,
 select,
-input {
+input,
+.ed-props textarea {
   font: inherit;
   font-size: 0.85rem;
   color: var(--text);
@@ -1282,15 +1283,10 @@ body.pg-resizing {
   outline: none;
   resize: none;
   overflow: hidden;
+  user-select: text;
 }
 .ed-props textarea {
   width: 18rem;
-  padding: 0.25rem 0.45rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
 }
 .ed-status {
   min-height: 1.2rem;

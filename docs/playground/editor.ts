@@ -532,6 +532,7 @@ export class Editor {
       }
       const sel = this.hit(e as PointerEvent, this.at(e).exact);
       if (sel?.kind === "text" && this.drawing.texts[sel.index]) {
+        e.preventDefault();
         this.selection = sel;
         return this.openInline(this.drawing.texts[sel.index] as TextBox, sel.index);
       }
@@ -644,7 +645,7 @@ export class Editor {
       e.stopPropagation();
       if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
         e.preventDefault();
-        this.closeInline(e.key === "Enter");
+        this.closeInline(e.key === "Enter", true);
       }
     };
     el.onblur = () => this.closeInline(true);
@@ -656,7 +657,7 @@ export class Editor {
     el.setSelectionRange(el.value.length, el.value.length);
   }
 
-  private closeInline(commit: boolean): void {
+  private closeInline(commit: boolean, refocus = false): void {
     const cur = this.inline;
     if (!cur) return;
     this.inline = undefined;
@@ -676,19 +677,20 @@ export class Editor {
       this.render();
       this.renderProps();
     }
-    this.canvas.focus();
+    if (refocus) this.canvas.focus();
   }
 
   private onDown(e: PointerEvent): void {
     if (e.button !== 0) return;
-    if (this.inline) return this.closeInline(true);
+    if (this.inline) return this.closeInline(true, true);
     const { grid, exact } = this.at(e);
-    this.canvas.focus();
     const tool = this.tool;
     if (tool.kind === "text") {
+      e.preventDefault();
       this.setTool({ kind: "select" });
       return this.openInline(grid);
     }
+    this.canvas.focus();
     if (tool.kind === "place") {
       this.place(tool.part, grid);
       if (!e.shiftKey) this.setTool({ kind: "select" });
@@ -1020,7 +1022,9 @@ export class Editor {
     if (ghost)
       svg = svg.replace('class="c" data-id="__ghost"', 'class="c ed-ghost" data-id="__ghost"');
     const scroll = { left: this.canvas.scrollLeft, top: this.canvas.scrollTop };
-    this.canvas.innerHTML = svg;
+    const prev = this.inline ? this.canvas.querySelector("svg") : null;
+    if (prev) prev.outerHTML = svg;
+    else this.canvas.innerHTML = svg;
     const el = this.canvas.querySelector("svg");
     if (el && this.zoom !== 1) {
       for (const a of ["width", "height"]) {
