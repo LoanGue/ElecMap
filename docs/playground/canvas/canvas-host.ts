@@ -84,7 +84,11 @@ export class CanvasHost {
     box.append(this.canvas);
     this.ctx = this.canvas.getContext("2d") as CanvasRenderingContext2D;
     this.observer.observe(box);
-    void document.fonts.ready.then(() => (this.on.resized(), this.request()));
+    void document.fonts.ready.then(() => {
+      if (this.stop.signal.aborted) return;
+      this.on.resized();
+      this.request();
+    });
     this.listen();
   }
 
