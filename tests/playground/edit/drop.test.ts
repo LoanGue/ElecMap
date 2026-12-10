@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drop, landing } from "../../../docs/playground/edit/drop";
+import { drop, landing, MAGNET, snap } from "../../../docs/playground/edit/drop";
 import { move } from "../../../docs/playground/edit/moves";
 import { emptyDrawing, onSegment } from "../../../docs/playground/model";
 import type { Drawing, Part, Wire } from "../../../docs/playground/model";
@@ -130,6 +130,36 @@ describe("playground drop", () => {
     expect(s).toEqual(expect.arrayContaining(["0,10-6,10", "10,10-20,10"]));
     expect(s.some((v) => v.endsWith("12,0"))).toBe(true);
     expect(s).not.toContain("0,10-20,10");
+  });
+
+  describe("magnet", () => {
+    it("snaps a part dragged a cell off a wire onto it, then inserts it", () => {
+      expect(MAGNET).toBe(1);
+      expect(landing(free(), "R1", { x: 3, y: 1 })).toBeUndefined();
+      expect(snap(free(), "R1", { x: 3, y: 1 })).toEqual({ to: { x: 3, y: 0 }, dir: "right" });
+      const d = drop(free(), "R1", { x: 3, y: 1 });
+      expect(placed(d, "R1")).toEqual({ x: 3, y: 0, dir: "right" });
+      expect(shape(d.wires)).toEqual(["0,0-3,0", "20,0-20,10", "7,0-10,0"]);
+    });
+
+    it("takes the pointer between grid points, and turns onto a wire it crosses", () => {
+      expect(snap(free(), "R1", { x: 3.4, y: -0.8 })).toEqual({ to: { x: 3, y: 0 }, dir: "right" });
+      // Centre one cell left of the vertical wire.
+      expect(snap(free(), "R1", { x: 17, y: 5 })).toEqual({ to: { x: 20, y: 3 }, dir: "down" });
+    });
+
+    it("prefers the nearest wire", () => {
+      const d = drawing({ parts: [r("R1", 0, 20)], wires: [w(0, 0, 10, 0), w(0, 2, 10, 2)] });
+      expect(snap(d, "R1", { x: 3, y: 0.6 })?.to).toEqual({ x: 3, y: 0 });
+      expect(snap(d, "R1", { x: 3, y: 1.4 })?.to).toEqual({ x: 3, y: 2 });
+    });
+
+    it("lets go beyond its reach, or with a reach of 0", () => {
+      expect(snap(free(), "R1", { x: 3, y: 2 })).toBeUndefined();
+      expect(snap(free(), "R1", { x: 3, y: 1 }, 0)).toBeUndefined();
+      const to = { x: 3, y: 1 };
+      expect(drop(free(), "R1", to, 0)).toEqual(move(free(), { kind: "part", id: "R1", to }));
+    });
   });
 
   it("leaves the given drawing untouched", () => {
