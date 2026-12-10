@@ -46,6 +46,15 @@ export interface KeyInput {
   alt?: boolean;
 }
 
+const isEmpty = (d: Drawing): boolean =>
+  d.parts.length +
+    d.wires.length +
+    d.grounds.length +
+    d.labels.length +
+    d.notes.length +
+    d.nodes.length ===
+    0 && d.directives.trim() === "";
+
 export function createController(o: ControllerOptions) {
   const history = createHistory<Drawing>();
   const gestures = createGestures();
@@ -104,9 +113,15 @@ export function createController(o: ControllerOptions) {
       state = { ...settled, drawing };
       o.changed();
     },
-    /** A new or loaded drawing: the history starts over. */
+    /**
+     * A loaded drawing (example, link, netlist): one undo step back to the
+     * drawing it replaces. Over an empty page with nothing to undo it leaves
+     * no step, so the first load starts a clean history.
+     */
     load(drawing: Drawing) {
-      history.clear();
+      const settled = applyStep(history, toolStep(state, { kind: "cancel" })).state;
+      if (history.canUndo || !isEmpty(settled.drawing)) history.push(settled.drawing);
+      else history.clear();
       state = initialTools(drawing);
       o.changed();
     },
