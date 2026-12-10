@@ -5,9 +5,9 @@
  * editor.ts). Each item has a box, the edit target for hit testing. Strings
  * and text widths are injected: no DOM, no canvas.
  */
-import type { Drawing, Note, Part } from "../model";
+import type { Drawing, Note, Part, Selection } from "../model";
 import { placed } from "../symbols";
-import type { Scene } from "./scene";
+import type { Outline, Scene } from "./scene";
 import { CELL } from "./sprites";
 
 /** Font of a text item; the painter maps it to a CSS font. */
@@ -190,4 +190,14 @@ export function sceneText(d: Drawing, s: Scene, opts: TextOptions): TextItem[] {
     }),
     ...d.notes.flatMap((item, index) => noteText(item, index, opts)),
   ];
+}
+
+/**
+ * Selection outline of a note: its text box. The scene has no text widths,
+ * so the editor adds this to `scene.outlines` itself.
+ */
+export function noteOutline(d: Drawing, sel: Selection | undefined, opts: TextOptions): Outline[] {
+  const note = sel?.kind === "note" ? d.notes[sel.index] : undefined;
+  if (!note) return [];
+  return [{ kind: "rect", ...noteBox(note, (s) => opts.measure(s, NOTE.font)).box }];
 }

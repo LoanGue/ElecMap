@@ -5,6 +5,7 @@ import {
   LABEL_FONT,
   NAME_FONT,
   NOTE,
+  noteOutline,
   sceneText,
   VALUE_FONT,
   wrapText,
@@ -162,5 +163,14 @@ describe("canvas scene text", () => {
       height: 2 * NOTE.line + 2 * NOTE.pad,
     });
     expect(items[1]?.box).toEqual(items[0]?.box);
+  });
+
+  it("outlines the selected note by its text box, nothing for other selections", () => {
+    const d: Drawing = { ...emptyDrawing(), notes: [{ x: 2, y: 3, text: "Line 1\nLine two" }] };
+    const box = texts(d)[0]?.box;
+    expect(noteOutline(d, { kind: "note", index: 0 }, plain)).toEqual([{ kind: "rect", ...box }]);
+    expect(noteOutline(d, { kind: "note", index: 1 }, plain)).toEqual([]);
+    expect(noteOutline(d, { kind: "ground", index: 0 }, plain)).toEqual([]);
+    expect(noteOutline(d, undefined, plain)).toEqual([]);
   });
 });

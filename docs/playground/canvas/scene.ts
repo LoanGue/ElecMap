@@ -172,7 +172,7 @@ function outlines(d: Drawing, sel: Selection | undefined): Outline[] {
     if (!w) return [];
     return [{ kind: "wire", x1: w.x1 * CELL, y1: w.y1 * CELL, x2: w.x2 * CELL, y2: w.y2 * CELL }];
   }
-  if (sel.kind === "note") return [];
+  if (sel.kind === "note") return []; // Its box needs text widths: scene-text noteOutline.
   const q = sel.kind === "ground" ? d.grounds[sel.index] : d.labels[sel.index];
   if (!q) return [];
   // Ground: the glyph hangs below its point. Label: the marker only (its text box is scene-text's).
