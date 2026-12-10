@@ -18,7 +18,6 @@ describe("playground state", () => {
     const s = defaultState(first);
     expect(s.netlist).toBe(first.netlist);
     expect(s.tab).toBe(first.tab);
-    expect(s.mode).toBe("text");
     expect(defaultState({ ...first, tStop: 0.002 }).tStop).toBe("2m");
   });
 

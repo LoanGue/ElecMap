@@ -39,8 +39,6 @@ export interface State {
   zB: string;
   /** Schematic. */
   style: "iec" | "ansi";
-  /** Input: netlist text or block drawing. */
-  mode: "text" | "draw";
 }
 
 /** State of a fresh page showing `example`. */
@@ -70,7 +68,6 @@ export function defaultState(example: Example): State {
     zA: "",
     zB: "",
     style: "iec",
-    mode: "text",
   };
 }
 
