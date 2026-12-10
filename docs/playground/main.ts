@@ -25,7 +25,6 @@ import type { ProbeKind } from "./probe";
 import { movesPort, needsSource, openInput, withPort } from "./ports";
 import { defaultState, detectLang, fixSelections, sourceIds, toggle, VOLTAGE } from "./state";
 import type { State } from "./state";
-import { Viewport } from "./viewport";
 import { CanvasEditor } from "./canvas-editor";
 import "./style.css";
 import type { Lang, Strings } from "./i18n";
@@ -48,8 +47,6 @@ let selected: string | undefined;
 let blocks: CanvasEditor | undefined;
 /** What the side panel shows: the netlist, or the analysis of `state.tab`. */
 let view: "netlist" | "analysis" = "netlist";
-/** Zoom and pan of the SVG schematic, kept hidden until its removal. */
-let schematicView: Viewport | undefined;
 
 // --------------------------------------------------------------- helpers
 
@@ -166,7 +163,6 @@ function shell(): void {
         </div>
       </details>
     </div>
-    <div id="pg-schematic" class="pg-schematic pg-canvas" hidden></div>
     <div id="pg-editor" class="ed"></div>
     <div class="pg-foot">
       <div id="pg-status"></div>
@@ -243,7 +239,6 @@ function compile(): void {
   }
   $("#pg-editor").classList.toggle("pg-stale", lost !== undefined);
   if (circuit) selected = fixSelections(state, circuit, ground, selected, drawnText());
-  drawSchematic();
   blocks?.setCircuit(circuit);
   renderPanel();
 }
@@ -251,47 +246,6 @@ function compile(): void {
 /** Whether the analysed text is the drawing's own netlist. */
 function drawnText(): boolean {
   return blocks !== undefined && blocks.netlist() === state.netlist;
-}
-
-// -------------------------------------------------------------- schematic
-
-function drawSchematic(): void {
-  const box = $("#pg-schematic");
-  if (!circuit) {
-    box.classList.add("pg-stale");
-    return;
-  }
-  box.classList.remove("pg-stale");
-  try {
-    box.innerHTML = circuit.toSVG({ theme: "none", style: state.style, title: t.schematic });
-    // Fitted to the view until the user zooms.
-    const size = schematicSize();
-    if (schematicView && !schematicView.manual) schematicView.fit(size.width, size.height);
-    sizeSchematic(schematicView?.scale ?? 1);
-  } catch (err) {
-    box.innerHTML = errorBox(err);
-  }
-  highlight();
-}
-
-/** Size of the schematic at scale 1. */
-function schematicSize(): { width: number; height: number } {
-  const svg = document.querySelector("#pg-schematic svg");
-  return {
-    width: Number(svg?.getAttribute("width")) || 1,
-    height: Number(svg?.getAttribute("height")) || 1,
-  };
-}
-
-function sizeSchematic(scale: number): void {
-  const svg = document.querySelector<SVGSVGElement>("#pg-schematic svg");
-  const { width, height } = schematicSize();
-  if (svg) {
-    svg.style.width = `${width * scale}px`;
-    svg.style.height = `${height * scale}px`;
-  }
-  $("#pg-schematic").style.setProperty("--grid", `${Math.max(8, 20 * scale)}px`);
-  zoomLabel();
 }
 
 // ----------------------------------------------------------------- canvas
@@ -313,71 +267,7 @@ function zoom(action: string): void {
 
 /** Repaints the probed nodes and the selected component on the canvas. */
 function highlight(): void {
-  const svg = document.querySelector("#pg-schematic svg");
-  if (svg) decorate(svg);
   blocks?.render();
-}
-
-/**
- * Clickable boxes around the components, in a layer under the wires: a click
- * anywhere in a component's box selects it, and the wires stay clickable.
- */
-function addHitBoxes(svg: Element): void {
-  if (svg.querySelector(".pg-hits")) return;
-  const NS = "http://www.w3.org/2000/svg";
-  const layer = document.createElementNS(NS, "g");
-  layer.setAttribute("class", "pg-hits");
-  for (const g of svg.querySelectorAll<SVGGElement>("g[data-id]")) {
-    const id = g.dataset["id"] ?? "";
-    if (id.startsWith("__")) continue;
-    const b = g.getBBox();
-    // Not laid out yet (hidden): try again on the next decoration.
-    if (b.width === 0 && b.height === 0) return;
-    const pad = 5;
-    const rect = document.createElementNS(NS, "rect");
-    rect.setAttribute("class", "pg-hit");
-    rect.setAttribute("data-hit", id);
-    rect.setAttribute("x", String(b.x - pad));
-    rect.setAttribute("y", String(b.y - pad));
-    rect.setAttribute("width", String(b.width + 2 * pad));
-    rect.setAttribute("height", String(b.height + 2 * pad));
-    rect.setAttribute("rx", "6");
-    layer.append(rect);
-  }
-  // Right after the background (and the editor's grid), before the wires.
-  const anchor = svg.querySelector(".ed-grid") ?? svg.querySelector(".bg");
-  if (anchor) anchor.after(layer);
-  else svg.prepend(layer);
-  // The box lights up while the pointer is over the component or its box.
-  const hover = (e: Event, on: boolean) => {
-    const el = (e.target as Element).closest<SVGElement>("g[data-id], [data-hit]");
-    const id = el?.dataset["id"] ?? el?.dataset["hit"];
-    if (id) layer.querySelector(`[data-hit="${CSS.escape(id)}"]`)?.classList.toggle("hover", on);
-  };
-  svg.addEventListener("pointerover", (e) => hover(e, true));
-  svg.addEventListener("pointerout", (e) => hover(e, false));
-}
-
-function decorate(svg: Element): void {
-  addHitBoxes(svg);
-  const { nodes, parts } = highlights(state, selected);
-  for (const el of svg.querySelectorAll<SVGElement>("[data-node]")) {
-    el.classList.toggle("hl", nodes.has(el.dataset["node"] ?? ""));
-  }
-  for (const el of svg.querySelectorAll<SVGElement>("g[data-id]")) {
-    el.classList.toggle("hl", parts.has(el.dataset["id"] ?? ""));
-  }
-  for (const el of svg.querySelectorAll<SVGElement>("[data-hit]")) {
-    el.classList.toggle("hl", parts.has(el.dataset["hit"] ?? ""));
-  }
-}
-
-function onSchematicClick(event: MouseEvent): void {
-  const target = event.target as Element;
-  const wire = target.closest<SVGElement>("[data-node]");
-  const part = target.closest<SVGElement>("g[data-id], [data-hit]");
-  if (wire) onProbe("node", wire.dataset["node"] ?? "");
-  else if (part) onProbe("part", part.dataset["id"] ?? part.dataset["hit"] ?? "");
 }
 
 /** A node or a component was clicked: probe it in the current tab. */
@@ -799,7 +689,6 @@ function wire(): void {
   });
   $<HTMLSelectElement>("#pg-style").addEventListener("change", (e) => {
     state.style = (e.target as HTMLSelectElement).value as State["style"];
-    drawSchematic();
     blocks?.palette();
     blocks?.render();
   });
@@ -861,12 +750,7 @@ function wire(): void {
       menu.querySelector("summary")?.focus();
     }
   });
-  schematicView = new Viewport($("#pg-schematic"), {
-    panWithPrimary: true,
-    onZoom: (s) => sizeSchematic(s),
-  });
   splitter();
-  $("#pg-schematic").addEventListener("click", onSchematicClick);
   blocks = new CanvasEditor($("#pg-editor"), {
     t,
     style: () => state.style,
@@ -907,17 +791,6 @@ function wire(): void {
       state.literal = b.dataset["literal"] === "1";
       renderPanel();
     }
-  });
-  panel.addEventListener("mouseover", (e) => {
-    const row = (e.target as Element).closest<HTMLElement>("tr[data-id], tr[data-node]");
-    const svg = document.querySelector("#pg-schematic svg");
-    if (!svg) return;
-    svg.querySelectorAll(".hover").forEach((el) => el.classList.remove("hover"));
-    if (!row) return;
-    const sel = row.dataset["id"]
-      ? `g[data-id="${CSS.escape(row.dataset["id"])}"]`
-      : `[data-node="${CSS.escape(row.dataset["node"] ?? "")}"]`;
-    svg.querySelectorAll(sel).forEach((el) => el.classList.add("hover"));
   });
   panel.addEventListener("mousemove", (e) => onPlotMove(plots, e));
   panel.addEventListener("mouseleave", onPlotLeave, true);

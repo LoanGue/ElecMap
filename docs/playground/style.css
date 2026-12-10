@@ -263,50 +263,13 @@ body.pg-resizing {
   border-bottom: 1px solid var(--line);
   background: var(--card);
 }
-.pg-bar .pg-seg {
-  margin-left: 0;
-}
 .pg-grow {
   flex: 1;
 }
 
-/* The drafting surface: the same dot grid in both modes. */
-.pg-canvas {
-  --grid: 20px;
-  background-color: var(--bg);
-  background-image: radial-gradient(
-    circle at 1px 1px,
-    color-mix(in srgb, var(--fig-muted) 32%, transparent) 1px,
-    transparent 1.4px
-  );
-  background-size: var(--grid) var(--grid);
-  background-attachment: local;
-}
 /* The editor draws its own grid, on the snapping points. */
 .ed-canvas {
   background: var(--bg);
-}
-.pg-schematic {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  cursor: grab;
-  touch-action: none;
-  overscroll-behavior: contain;
-}
-.pg-schematic[hidden] {
-  display: none;
-}
-.pg-schematic svg {
-  display: block;
-  max-width: none;
-}
-.pg-schematic .pg-error {
-  max-width: 36rem;
-  cursor: auto;
 }
 .vp-panning,
 .vp-panning * {
@@ -752,24 +715,6 @@ body.pg-resizing {
 .elecmap .hl text {
   fill: var(--fig-hl);
 }
-.elecmap .pg-hit {
-  fill: transparent;
-  stroke: transparent;
-  stroke-width: 1.5;
-  stroke-dasharray: 4 3;
-  cursor: pointer;
-  transition:
-    fill 0.12s,
-    stroke 0.12s;
-}
-.elecmap .pg-hit.hover {
-  fill: color-mix(in srgb, var(--fig-accent) 8%, transparent);
-  stroke: color-mix(in srgb, var(--fig-accent) 55%, transparent);
-}
-.elecmap .pg-hit.hl {
-  fill: color-mix(in srgb, var(--fig-hl) 7%, transparent);
-  stroke: color-mix(in srgb, var(--fig-hl) 60%, transparent);
-}
 
 /* ------------------------------------------------------------------- tabs */
 
@@ -1102,16 +1047,6 @@ body.pg-resizing {
 
 /* ---------------------------------------------------------- block editor */
 
-.pg-mode {
-  margin-left: 0;
-}
-.pg-card-head h2 + .pg-mode {
-  margin-right: auto;
-}
-#pg-netlist[readonly] {
-  opacity: 0.85;
-}
-
 /* The block editor fills the stage: tools, canvas, then the selection. */
 #pg-editor:not([hidden]) {
   display: flex;
@@ -1350,24 +1285,4 @@ body.pg-resizing {
 .ed-error {
   color: var(--err);
   font-size: 0.8rem;
-}
-.pg-directives {
-  margin-top: 0.6rem;
-  font-size: 0.85rem;
-}
-.pg-directives summary {
-  cursor: pointer;
-  color: var(--aside);
-}
-.pg-directives textarea {
-  display: block;
-  width: 100%;
-  min-height: 4.5rem;
-  margin-top: 0.4rem;
-  padding: 0.6rem 0.8rem;
-  border: 0;
-  border-radius: 8px;
-  background: var(--editor-bg);
-  color: var(--editor-fg);
-  font: 0.82rem var(--mono, "JetBrains Mono", monospace);
 }
