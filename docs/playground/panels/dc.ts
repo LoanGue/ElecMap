@@ -5,7 +5,7 @@
  * returned as HTML.
  */
 import type { ComponentJSON, ElecMap } from "../../../src";
-import { attempt, esc, si } from "../format";
+import { attempt, esc, partName, si } from "../format";
 import type { Strings } from "../i18n";
 import type { PanelContext } from "./context";
 
@@ -14,8 +14,11 @@ export function typeName(comp: ComponentJSON, t: Strings): string {
   return t.types[comp.type] ?? comp.type;
 }
 
-/** The DC tab of `c`; the row of the selected component carries `sel`. */
-export function dcPanel(c: ElecMap, { t, selected }: PanelContext): string {
+/**
+ * The DC tab of `c`; the row of the selected component carries `sel`. Parts
+ * show their display name from `shown`; `data-id` keeps the SPICE id.
+ */
+export function dcPanel(c: ElecMap, { t, selected, shown }: PanelContext): string {
   const op = c.operatingPoint();
   const nodes = c
     .nodes()
@@ -32,7 +35,7 @@ export function dcPanel(c: ElecMap, { t, selected }: PanelContext): string {
       const power = attempt(() => op.power(comp.id));
       if (power !== undefined) balance += power;
       const cls = comp.id === selected ? ` class="sel"` : "";
-      return `<tr data-id="${esc(comp.id)}"${cls}><td><code>${esc(comp.id)}</code></td><td>${esc(typeName(comp, t))}</td>
+      return `<tr data-id="${esc(comp.id)}"${cls}><td>${partName(comp.id, shown)}</td><td>${esc(typeName(comp, t))}</td>
         <td class="num">${current === undefined ? "—" : si(current, "A")}</td>
         <td class="num">${power === undefined ? "—" : si(power, "W")}</td></tr>`;
     })

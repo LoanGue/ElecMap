@@ -20,6 +20,11 @@ export interface PanelContext {
   port?: string | undefined;
   /** LaTeX symbol of the renamed parts, by id, for the literal forms (`symbolNames`). */
   names?: Readonly<Record<string, string>>;
+  /**
+   * Display name of each drawn part, by SPICE id (`displayNames`): the panels
+   * show it, with the id as a tooltip. Without it they show the ids.
+   */
+  shown?: Readonly<Record<string, string>>;
   /** Whether the circuit comes from the drawing (selects then offer its tags only). */
   drawn?: boolean;
 }

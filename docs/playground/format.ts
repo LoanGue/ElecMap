@@ -74,8 +74,32 @@ export function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-export function option(value: string, label: string, current: string): string {
-  return `<option value="${esc(value)}"${value === current ? " selected" : ""}>${esc(label)}</option>`;
+/** An option of a select; `title` becomes its tooltip. */
+export function option(value: string, label: string, current: string, title?: string): string {
+  const tip = title === undefined ? "" : ` title="${esc(title)}"`;
+  return `<option value="${esc(value)}"${value === current ? " selected" : ""}${tip}>${esc(label)}</option>`;
+}
+
+/**
+ * A part in a panel: its display name from `shown`, with the SPICE id as a
+ * tooltip, else the id itself.
+ */
+export function partName(id: string, shown?: Readonly<Record<string, string>>): string {
+  const name = shown?.[id];
+  if (name === undefined || name === id) return `<code>${esc(id)}</code>`;
+  return `<code title="${esc(id)}">${esc(name)}</code>`;
+}
+
+/** The option of part `id`: its value stays the id, its label is the display name. */
+export function partOption(
+  id: string,
+  current: string,
+  shown?: Readonly<Record<string, string>>,
+): string {
+  const name = shown?.[id];
+  return name === undefined || name === id
+    ? option(id, id, current)
+    : option(id, name, current, id);
 }
 
 /** A node name inside LaTeX. */

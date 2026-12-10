@@ -24,6 +24,11 @@ export function subscript(id: string): string {
 /** Name shown on the drawing: the one the user chose, else the id with a subscript. */
 export const displayName = (part: Part): string => part.name ?? subscript(part.id);
 
+/** Display name of every part, by SPICE id, for the analysis panels. */
+export function displayNames(drawing: Drawing): Record<string, string> {
+  return Object.fromEntries(drawing.parts.map((p) => [p.id, displayName(p)]));
+}
+
 /**
  * LaTeX symbol of each renamed part, by SPICE id, for the literal forms: `R_f`
  * gives `R_{f}`, `R₂` gives `R_{2}`. Parts keeping their default name are left
