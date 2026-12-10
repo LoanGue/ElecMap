@@ -38,6 +38,7 @@ export function openField(
     "keydown",
     (e) => {
       e.stopPropagation();
+      if (e.isComposing) return;
       if (e.key === "Escape") finish(false);
       else if (e.key === "Enter" && !(p.multiline && e.shiftKey)) {
         e.preventDefault();
