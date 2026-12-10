@@ -110,7 +110,8 @@ export class SymbolicTransferFunction {
 
   /**
    * Numeric transfer function obtained by giving the symbols values: their
-   * circuit values by default, overridden by `values` (keyed by component id).
+   * circuit values by default, overridden by `values` (keyed by component id;
+   * a shared symbol takes the value given to any of its components).
    *
    * @example
    * ```ts
@@ -119,9 +120,21 @@ export class SymbolicTransferFunction {
    * ```
    */
   substitute(values: Readonly<Record<string, number>> = {}): TransferFunction {
-    const vals = [0, ...this.symbols.map((sym) => values[sym.id] ?? sym.value)];
+    const ids = (sym: CircuitSymbol) => [sym.id, ...(sym.shared ?? [])];
+    const valueOf = (sym: CircuitSymbol) => {
+      const given = [...new Set(ids(sym).flatMap((id) => values[id] ?? []))];
+      if (given.length > 1) {
+        throw new ElecMapError(
+          "INVALID_ARGUMENT",
+          `${ids(sym).join(", ")} share the symbol ${sym.latex} but got different values`,
+          { componentId: sym.id },
+        );
+      }
+      return given[0] ?? sym.value;
+    };
+    const vals = [0, ...this.symbols.map(valueOf)];
     for (const id of Object.keys(values)) {
-      if (!this.symbols.some((sym) => sym.id === id)) {
+      if (!this.symbols.some((sym) => ids(sym).includes(id))) {
         throw new ElecMapError("NOT_FOUND", `"${id}" is not a symbol of this expression`, {
           componentId: id,
         });

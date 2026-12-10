@@ -2,6 +2,7 @@ import { ElecMapError } from "../core/errors";
 import type { ComponentJSON } from "../format/types";
 import type { MnaSystem } from "../mna/system";
 import { MPoly } from "./mpoly";
+import { SharedNames } from "./shared-names";
 
 /** Kind of quantity a symbol stands for (used to order and describe symbols). */
 export type SymbolKind =
@@ -23,8 +24,13 @@ export interface CircuitSymbol {
   /** Plain-text name, e.g. `R1` (or `A_E1` for a gain). */
   name: string;
   kind: SymbolKind;
-  /** Numeric value of the symbol in the circuit. */
+  /** Numeric value of the symbol in the circuit (that of `id` when shared). */
   value: number;
+  /**
+   * Other components named alike (same LaTeX and kind), merged into this
+   * symbol: `R` for both `R1` and `R2` gives one `R`.
+   */
+  shared?: string[];
 }
 
 /** Options shared by the symbolic analyses. */
@@ -34,7 +40,11 @@ export interface SymbolicOptions {
    * controlled element). The others are replaced by their numeric value.
    */
   symbols?: readonly string[];
-  /** Custom LaTeX of some symbols, by component id (e.g. `{ Rf: "R_{f}" }`). */
+  /**
+   * Custom LaTeX of some symbols, by component id (e.g. `{ Rf: "R_{f}" }`).
+   * Components given the same name are one quantity: `{ R1: "R", R2: "R" }`
+   * writes a single `R`, worth the value of the first one.
+   */
   names?: Readonly<Record<string, string>>;
 }
 
@@ -88,6 +98,7 @@ export class SymbolicSystem {
   private nvarsFinal = 0;
   private readonly entries: { row: number; col: number; build: () => MPoly }[] = [];
   private readonly varOf = new Map<string, number>();
+  private readonly sharedNames = new SharedNames();
 
   constructor(
     readonly system: MnaSystem,
@@ -143,9 +154,14 @@ export class SymbolicSystem {
   }
 
   private addVariable(key: string, symbol: CircuitSymbol | null, inverseOf?: string): void {
+    const of = inverseOf === undefined ? undefined : (this.varOf.get(inverseOf) as number);
+    const same = this.sharedNames.find(symbol, of);
+    if (same !== undefined) SharedNames.merge((this.variables[same] as SymVariable).symbol, symbol);
+    this.varOf.set(key, same ?? this.variables.length);
+    if (same !== undefined) return;
     const v: SymVariable = { symbol };
-    if (inverseOf !== undefined) v.inverseOf = this.varOf.get(inverseOf) as number;
-    this.varOf.set(key, this.variables.length);
+    if (of !== undefined) v.inverseOf = of;
+    this.sharedNames.add(this.variables.length, symbol, of);
     this.variables.push(v);
   }
 
@@ -216,13 +232,14 @@ export class SymbolicSystem {
   private sortVariables(): void {
     const s = this.variables[0] as SymVariable;
     const keys = [...this.varOf.entries()];
-    const visible = keys.filter(([, i]) => (this.variables[i] as SymVariable).symbol !== null);
+    const unique = [...new Map(keys.map(([k, i]) => [i, k]))].map(([i, k]) => [k, i] as const);
+    const visible = unique.filter(([, i]) => (this.variables[i] as SymVariable).symbol !== null);
     visible.sort(
       ([, a], [, b]) =>
         ORDER[(this.variables[a] as SymVariable).symbol?.kind ?? "pole"] -
           ORDER[(this.variables[b] as SymVariable).symbol?.kind ?? "pole"] || a - b,
     );
-    const hidden = keys.filter(([, i]) => (this.variables[i] as SymVariable).symbol === null);
+    const hidden = unique.filter(([, i]) => (this.variables[i] as SymVariable).symbol === null);
     const order = [...visible, ...hidden];
     const remap = new Map<number, number>(order.map(([, old], k) => [old, k + 1]));
     const vars = order.map(([, old]) => {
