@@ -9,6 +9,7 @@ import type { ElecMap } from "../../../src";
 import type { Panel } from "../../site/plot";
 import { esc, option, parseNumber, si, spice } from "../format";
 import type { State } from "../state";
+import { supplied } from "../supply";
 import type { PanelContext } from "./context";
 
 /**
@@ -59,10 +60,11 @@ export function transientControls(c: ElecMap, { state, t }: PanelContext, tStop:
 /**
  * The Transient tab of `c`. An empty stop time is filled with `defaultStop`
  * (written back to the state, so the input shows it); a step is floored at
- * tStop / 20000.
+ * tStop / 20000. Op-amps run on their supply (`supplied`), noted above the plot.
  */
 export function transientPanel(c: ElecMap, ctx: PanelContext): string {
   const { state, t, figure } = ctx;
+  // The linear circuit's time constants; an oscillator has none and gets 10 ms.
   if (state.tStop === "") state.tStop = spice(defaultStop(c, state));
   const tStop = parseNumber(state.tStop) ?? 1e-3;
   const step = parseNumber(state.tStep);
@@ -70,7 +72,9 @@ export function transientPanel(c: ElecMap, ctx: PanelContext): string {
   if (state.traces.length === 0 && state.currents.length === 0) {
     return `${controls}<p class="pg-note">${t.pickTrace}</p>`;
   }
-  const result = c.transient({
+  const sim = supplied(c);
+  const note = sim === c ? "" : `<p class="pg-note">${t.supplyNote}</p>`;
+  const result = sim.transient({
     tStop,
     method: state.method,
     ...(step !== undefined && step > 0 ? { tStep: Math.max(step, tStop / 20000) } : {}),
@@ -92,5 +96,5 @@ export function transientPanel(c: ElecMap, ctx: PanelContext): string {
     });
     units.push(["A", 4]);
   }
-  return `${controls}${figure({ xLabel: t.time, xFormat: (v) => si(v, "s", 3), panels }, units)}`;
+  return `${controls}${note}${figure({ xLabel: t.time, xFormat: (v) => si(v, "s", 3), panels }, units)}`;
 }

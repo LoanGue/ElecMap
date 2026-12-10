@@ -116,6 +116,8 @@ const en = {
   voltageAxis: "Voltage (V)",
   currentAxis: "Current (A)",
   pickTrace: "Tick at least one node or component to plot.",
+  supplyNote:
+    "Op-amps without rails run at ±15 V. With no source in the circuit, their output starts at +15 V.",
   between: "Between",
   and: "and",
   zLabel: "|Z| (Ω)",
@@ -336,6 +338,8 @@ const fr: Strings = {
   voltageAxis: "Tension (V)",
   currentAxis: "Courant (A)",
   pickTrace: "Cochez au moins un nœud ou un composant à tracer.",
+  supplyNote:
+    "Les AOP sans rails sont alimentés en ±15 V. Sans source dans le circuit, leur sortie part de +15 V.",
   between: "Entre",
   and: "et",
   zLabel: "|Z| (Ω)",
