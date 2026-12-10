@@ -81,7 +81,7 @@ function project(p: Pt, w: Scene["wires"][number]): Pt {
 
 const gap = (a: Pt, b: Pt): number => Math.hypot(a.x - b.x, a.y - b.y);
 
-/** Ground symbol box around its connection point, as the SVG editor tests it. */
+/** Ground symbol box around its connection point. */
 const groundBox = (g: Pt): Box => ({
   x: g.x - 0.8 * CELL,
   y: g.y - 0.3 * CELL,

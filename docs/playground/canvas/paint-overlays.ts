@@ -1,8 +1,7 @@
 /**
  * Editing overlays of the canvas scene, drawn above everything: selection
  * outlines, the wire being drawn and the ghost of what is being placed.
- * Styles copy the SVG editor (`.ed-sel`, `.ed-sel-wire`, `.ed-preview`,
- * `.ed-ghost`). Widths and dashes are in screen pixels.
+ * Widths and dashes are in screen pixels.
  */
 import { STROKE } from "./ctx2d";
 import type { Ctx2D } from "./ctx2d";
