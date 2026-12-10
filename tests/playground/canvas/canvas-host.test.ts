@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createMeasure, readPalette } from "../../../docs/playground/canvas/canvas-host";
+import {
+  CanvasHost,
+  createMeasure,
+  readPalette,
+} from "../../../docs/playground/canvas/canvas-host";
 import { cssFont } from "../../../docs/playground/canvas/paint-labels";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -35,5 +39,39 @@ describe("playground canvas host", () => {
       hl: "red",
       soft: "",
     });
+  });
+
+  it("ignores a font load that arrives after destroy", async () => {
+    let loaded = () => {};
+    const ready = new Promise<void>((r) => (loaded = r));
+    const canvas = {
+      style: {},
+      setAttribute: () => {},
+      getContext: () => ({}),
+      addEventListener: () => {},
+      remove: () => {},
+    };
+    const box = { append: () => {}, getAttribute: () => null };
+    vi.stubGlobal("document", { createElement: () => canvas, fonts: { ready } });
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.stubGlobal("matchMedia", () => ({ addEventListener: () => {} }));
+    vi.stubGlobal("window", { devicePixelRatio: 1 });
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const frame = vi.fn(() => 1);
+    vi.stubGlobal("requestAnimationFrame", frame);
+    const resized = vi.fn();
+    const host = new CanvasHost(box as never, { resized, paint: () => {} } as never);
+    host.destroy();
+    loaded();
+    await ready;
+    await Promise.resolve();
+    expect(resized).not.toHaveBeenCalled();
+    expect(frame).not.toHaveBeenCalled();
   });
 });
