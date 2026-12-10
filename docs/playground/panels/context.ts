@@ -16,4 +16,8 @@ export interface PanelContext {
   ground: string;
   /** Builds a plot and registers it for the cursor. */
   figure: Figure;
+  /** Node driven by the implicit input source, when the circuit has no source of its own. */
+  port?: string | undefined;
+  /** Whether the circuit comes from the drawing (selects then offer its tags only). */
+  drawn?: boolean;
 }
