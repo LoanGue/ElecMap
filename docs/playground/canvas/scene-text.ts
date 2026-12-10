@@ -89,7 +89,10 @@ export function wrapText(text: string, maxWidth: number, measure: (s: string) =>
 }
 
 /** Wrapped lines and padded bounding box of a note, in world pixels. */
-export function noteBox(item: Note, measure: (line: string) => number) {
+export function noteBox(
+  item: Note,
+  measure: (line: string) => number,
+): { lines: string[]; box: Box } {
   const lines = wrapText(item.text, NOTE.maxWidth, measure);
   const w = Math.max(NOTE.font.size, ...lines.map(measure));
   const p = NOTE.pad;
@@ -100,7 +103,7 @@ export function noteBox(item: Note, measure: (line: string) => number) {
       y: r(item.y * CELL - p),
       width: r(w + 2 * p),
       height: r(lines.length * NOTE.line + 2 * p),
-    } as Box,
+    },
   };
 }
 
