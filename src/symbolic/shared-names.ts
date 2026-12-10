@@ -3,7 +3,7 @@
  * of quantity (`{ R1: "R", R2: "R" }`) are one variable of the symbolic
  * system, and so are the hidden conductances of shared resistances.
  */
-import type { CircuitSymbol } from "./system";
+import type { CircuitSymbol } from "./types";
 
 const key = (s: CircuitSymbol) => `${s.kind}|${s.latex}`;
 
