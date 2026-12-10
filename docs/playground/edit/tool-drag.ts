@@ -86,7 +86,7 @@ function moved(g: Extract<Gesture, { kind: "move" }>, from: Pt, at: Pt, final: b
 export function drag(s: ToolState, from: Pt, at: Pt): ToolState {
   const g = s.gesture;
   if (g?.kind !== "move") return { ...s, cursor: grid(at) };
-  return { ...s, drawing: moved(g, from, at, false) };
+  return { ...s, cursor: grid(at), drawing: moved(g, from, at, false) };
 }
 
 /** Ends a drag: the item is set down, a pulled wire is drawn; one undo step if anything changed. */

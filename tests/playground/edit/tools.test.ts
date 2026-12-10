@@ -123,6 +123,16 @@ describe("playground editor tools", () => {
     expect(esc.state.gesture).toBeUndefined();
   });
 
+  it("keeps the cursor on the grid point under a dragged part", () => {
+    const from = { x: 8, y: 10 };
+    const moving = run(
+      start(),
+      { kind: "dragStart", from, at: from, hit: R1 },
+      { kind: "drag", from, at: { x: 8.4, y: 19.6 } },
+    );
+    expect(moving.state.cursor).toEqual({ x: 8, y: 20 });
+  });
+
   it("pulls a wire out of a pin", () => {
     const pin = { kind: "pin", part: "R1", pin: 1, at: { x: 10, y: 10 } } as const;
     const from = { x: 10, y: 10 };
