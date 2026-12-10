@@ -13,7 +13,6 @@ import {
   remove,
   renameLabel,
   rotate,
-  setDirectives,
   setNote,
 } from "../../../docs/playground/edit/operations";
 
@@ -195,11 +194,8 @@ describe("grounds, labels, clear and directives", () => {
     expect(renameLabel(d, 3, "x")).toBe(d);
   });
 
-  it("clears everything and sets directives only when they change", () => {
+  it("clears everything", () => {
     expect(clear()).toEqual(emptyDrawing());
-    const d = setDirectives(emptyDrawing(), ".param R=1k");
-    expect(d.directives).toBe(".param R=1k");
-    expect(setDirectives(d, ".param R=1k")).toBe(d);
   });
 
   it("adds, updates and removes notes, dropping blank text", () => {

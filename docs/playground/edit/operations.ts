@@ -1,6 +1,6 @@
 /**
  * Drawing operations of the block editor: place, remove and turn parts, add
- * grounds and labels, clear the drawing, set the directives.
+ * grounds, labels and notes, clear the drawing.
  *
  * Pure functions on grid units: each returns a new drawing and leaves the
  * one given untouched. An operation that changes nothing returns the same
@@ -172,11 +172,6 @@ export function renameLabel(drawing: Drawing, index: number, text: string): Draw
 
 /** An empty drawing: parts, wires, grounds, labels, nodes and directives all go. */
 export const clear = (): Drawing => emptyDrawing();
-
-/** The drawing with these extra netlist lines (`.model`, `.param`…). */
-export function setDirectives(drawing: Drawing, text: string): Drawing {
-  return text === drawing.directives ? drawing : { ...drawing, directives: text };
-}
 
 /** The drawing with a note at `at`; blank text leaves it unchanged. */
 export function addNote(drawing: Drawing, at: Pt, text: string): Drawing {
