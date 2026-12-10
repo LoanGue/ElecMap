@@ -68,6 +68,8 @@ const en = {
   numeric: "Numeric",
   literal: "Literal",
   literalUnavailable: "No literal form for this circuit",
+  sharedName:
+    "Same name, different values: the literal form takes them equal, at the first one's value",
   dcGain: "DC gain",
   hfGain: "High-frequency gain",
   filter: "Response",
@@ -289,6 +291,8 @@ const fr: Strings = {
   numeric: "Numérique",
   literal: "Littérale",
   literalUnavailable: "Pas de forme littérale pour ce circuit",
+  sharedName:
+    "Même nom, valeurs différentes : la forme littérale les prend égales, à la valeur du premier",
   dcGain: "Gain continu",
   hfGain: "Gain en haute fréquence",
   filter: "Réponse",

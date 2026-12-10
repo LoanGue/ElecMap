@@ -18,6 +18,8 @@ export interface PanelContext {
   figure: Figure;
   /** Node driven by the implicit input source, when the circuit has no source of its own. */
   port?: string | undefined;
+  /** LaTeX symbol of the renamed parts, by id, for the literal forms (`symbolNames`). */
+  names?: Readonly<Record<string, string>>;
   /** Whether the circuit comes from the drawing (selects then offer its tags only). */
   drawn?: boolean;
 }
