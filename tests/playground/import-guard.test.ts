@@ -60,4 +60,15 @@ describe("unfaithfulParts", () => {
       `V1 in 0 1\nVs in a 0\nVt a b 0\nR1 b 0 1k\nF1 0 out ${control} 2\nR2 out 0 1k\n`;
     expect(guard(cccs("Vs"), cccs("Vt"))).toEqual(["F1"]);
   });
+
+  it("matches part ids whatever their case", () => {
+    expect(guard(DIVIDER, "v1 a 0 1\nr1 a b 1k\nR2 b 0 1k\n")).toEqual([]);
+  });
+
+  it("reports a coupling moved to other inductors", () => {
+    const coupled = (pair: string) =>
+      `V1 in 0 AC 1\nL1 in 0 1m\nL2 out 0 1m\nL3 out 0 1m\nK1 ${pair} 0.9\nR1 out 0 1k\n`;
+    expect(guard(coupled("L1 L2"), coupled("L1 L2"))).toEqual([]);
+    expect(guard(coupled("L1 L2"), coupled("L1 L3"))).toEqual(["K1"]);
+  });
 });
