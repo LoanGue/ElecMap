@@ -17,14 +17,17 @@ import type { Move } from "./moves";
 import type { Gesture, Step, ToolState } from "./tools";
 import { addWire } from "./wiring";
 
-const grid = (p: Pt): Pt => ({ x: Math.round(p.x), y: Math.round(p.y) });
-const same = (a: Pt, b: Pt): boolean => a.x === b.x && a.y === b.y;
+export const grid = (p: Pt): Pt => ({ x: Math.round(p.x), y: Math.round(p.y) });
+export const same = (a: Pt, b: Pt): boolean => a.x === b.x && a.y === b.y;
 
-const without = (s: ToolState): ToolState => {
-  const out = { ...s };
-  delete out.gesture;
+/** The state without the gesture or the selection named. */
+export function without(s: ToolState, keys: ("gesture" | "selection")[]): ToolState {
+  const { gesture, selection, ...rest } = s;
+  const out: ToolState = rest;
+  if (gesture && !keys.includes("gesture")) out.gesture = gesture;
+  if (selection && !keys.includes("selection")) out.selection = selection;
   return out;
-};
+}
 
 /** Starts a drag in the select tool: a pin pulls a wire, an item moves. */
 export function dragStart(s: ToolState, from: Pt, hit: Hit | undefined): ToolState {
@@ -89,7 +92,7 @@ export function drag(s: ToolState, from: Pt, at: Pt): ToolState {
 /** Ends a drag: the item is set down, a pulled wire is drawn; one undo step if anything changed. */
 export function dragEnd(s: ToolState, from: Pt, at: Pt): Step {
   const g = s.gesture;
-  const base = without(s);
+  const base = without(s, ["gesture"]);
   if (g?.kind === "move") {
     const drawing = moved(g, from, at, true);
     const changed = JSON.stringify(drawing) !== JSON.stringify(g.from);
