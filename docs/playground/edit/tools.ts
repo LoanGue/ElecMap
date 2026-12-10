@@ -14,6 +14,7 @@ import { TURN } from "../model";
 import type { Drawing, Kind, Pt, Selection } from "../model";
 import type { Hit } from "../canvas/hit";
 import type { TextOwner } from "../canvas/scene-text";
+import { drag, dragEnd, dragStart } from "./tool-drag";
 import { addGround, addLabel, place, remove, rotate } from "./operations";
 import { addWire, connectable } from "./wiring";
 
@@ -46,6 +47,8 @@ export interface ToolState {
 export type ToolInput =
   | { kind: "hover"; at: Pt }
   | { kind: "click"; at: Pt; hit?: Hit; shift?: boolean }
+  | { kind: "dragStart"; from: Pt; at: Pt; hit?: Hit }
+  | { kind: "drag" | "dragEnd"; from: Pt; at: Pt }
   | { kind: "cancel" }
   | { kind: "key"; key: string; ctrl?: boolean; shift?: boolean; alt?: boolean };
 
@@ -203,6 +206,12 @@ export function toolStep(s: ToolState, input: ToolInput): Step {
       return { state: { ...s, cursor: grid(input.at) }, effects: [] };
     case "click":
       return click(s, input.at, input.hit, input.shift);
+    case "dragStart":
+      return { state: dragStart(s, input.from, input.hit), effects: [] };
+    case "drag":
+      return { state: drag(s, input.from, input.at), effects: [] };
+    case "dragEnd":
+      return dragEnd(s, input.from, input.at);
     case "cancel":
       return cancel(s);
     case "key":

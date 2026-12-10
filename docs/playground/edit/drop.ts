@@ -94,8 +94,17 @@ export function snap(drawing: Drawing, id: string, at: Pt, reach = MAGNET): Land
  */
 export function drop(drawing: Drawing, id: string, to: Pt, reach = MAGNET): Drawing {
   const land = snap(drawing, id, to, reach);
-  if (!land) return move(drawing, { kind: "part", id, to });
-  const p = drawing.parts.find((q) => q.id === id) as Part;
+  return land ? settle(drawing, id, land) : move(drawing, { kind: "part", id, to });
+}
+
+/**
+ * The drawing with part `id` set down at a landing found by `landing` or
+ * `snap`: turned if needed, its own wires following it, the wire under it cut
+ * in two at its pins. `drawing` is not modified.
+ */
+export function settle(drawing: Drawing, id: string, land: Landing): Drawing {
+  const p = drawing.parts.find((q) => q.id === id);
+  if (!p) return drawing;
   const pins = pinsOf({ ...p, ...land.to, dir: land.dir });
   // Cut first, on the wiring as drawn: re-routing may split the target at the
   // new pins or merge it with collinear pieces, so it is found whole only here.
