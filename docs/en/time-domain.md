@@ -158,6 +158,24 @@ amp.operatingPoint().voltage("out"); // 15.0000005
 amp.transferFunction("out").dcGain(); // 2e-7
 ```
 
+### Starting an oscillator
+
+An oscillator with no source sits on its equilibrium (`V+ = V− = 0`, output 0 V). That equilibrium is unstable, but nothing in a simulation moves the circuit off it: a real circuit starts from noise and offsets. `IC=v` on an op-amp with rails holds its output at `v` for the initial state and the first time step, as an exercise assumes `Vs = +Vsat` at `t = 0`. The capacitors then charge from it and the circuit oscillates. `IC` changes neither the operating point nor small-signal analyses, and is ignored with `initial: "op"`.
+
+```ts
+const astable = (ic: string) =>
+  `R1 out p 10k
+R2 p 0 10k
+R3 out m 10k
+C1 m 0 100n
+X1 p m out OPAMP VSAT=15${ic}`;
+const run = (ic: string) =>
+  new ElecMap(astable(ic)).transient({ tStop: 5e-3, tStep: 1e-6 }).voltage("out");
+Math.max(...run("")); // 0: the equilibrium holds
+const v = run(" IC=15");
+[v[0], Math.min(...v), Math.max(...v)]; // [15, -15.00003, 15.00003]
+```
+
 ## Waveforms
 
 | SPICE                                       | JSON `kind` | Shape                             |

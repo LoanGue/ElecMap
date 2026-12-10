@@ -158,6 +158,24 @@ amp.operatingPoint().voltage("out"); // 15.0000005
 amp.transferFunction("out").dcGain(); // 2e-7
 ```
 
+### Démarrer un oscillateur
+
+Un oscillateur sans source reste sur son équilibre (`V+ = V− = 0`, sortie à 0 V). Cet équilibre est instable, mais rien dans une simulation n'en écarte le circuit : un vrai montage démarre sur le bruit et les tensions de décalage. `IC=v` sur un AOP à rails maintient sa sortie à `v` pour l'état initial et le premier pas de temps, comme un exercice suppose `Vs = +Vsat` à `t = 0`. Les condensateurs se chargent alors et le circuit oscille. `IC` ne change ni le point de fonctionnement ni les analyses petits signaux, et il est ignoré avec `initial: "op"`.
+
+```ts
+const astable = (ic: string) =>
+  `R1 out p 10k
+R2 p 0 10k
+R3 out m 10k
+C1 m 0 100n
+X1 p m out OPAMP VSAT=15${ic}`;
+const run = (ic: string) =>
+  new ElecMap(astable(ic)).transient({ tStop: 5e-3, tStep: 1e-6 }).voltage("out");
+Math.max(...run("")); // 0: the equilibrium holds
+const v = run(" IC=15");
+[v[0], Math.min(...v), Math.max(...v)]; // [15, -15.00003, 15.00003]
+```
+
 ## Formes d'onde
 
 | SPICE                                       | `kind` JSON | Forme                                         |
