@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ElecMap } from "../../src";
-import { openInput, outputGuess, portNodes, withPort } from "../../docs/playground/ports";
+import {
+  movesPort,
+  openInput,
+  outputGuess,
+  portNodes,
+  withPort,
+} from "../../docs/playground/ports";
+import { defaultState, fixSelections } from "../../docs/playground/state";
 import { transferSpec } from "../../docs/playground/panels/transfer";
 
 const open = "R1 Ve n1 1k\nR2 n1 Vs 1k\nC1 Vs 0 100n\n";
@@ -23,6 +30,21 @@ describe("ports", () => {
     expect(openInput(new ElecMap(open), { ...state, output: "Ve", input: "v:Vs" }, "0")).toBe("Vs");
     expect(openInput(new ElecMap(`V1 Ve 0 AC 1\n${open}`), state, "0")).toBeUndefined();
     expect(openInput(new ElecMap("R1 n1 n2 1k\nC1 n2 0 1n\n"), state, "0")).toBeUndefined();
+  });
+
+  it("recompiles when the input or output of a driven circuit changes, and drives the new input", () => {
+    expect([movesPort("input", "in"), movesPort("output", "in")]).toEqual([true, true]);
+    expect([movesPort("reference", "in"), movesPort("input", undefined)]).toEqual([false, false]);
+    const net = "R1 in mid 1k\nR2 mid out 1k\nC1 out 0 100n\n";
+    const picked = { input: "v:mid", output: "out", mode: "text" as const };
+    expect(openInput(new ElecMap(net), picked, "0")).toBe("mid");
+  });
+
+  it("guesses the output of a drawing among its tags, never the input", () => {
+    const s = { ...defaultState({ netlist: "", tab: "transfer" } as never), input: "v:Ve" };
+    const c = new ElecMap(withPort("R1 Ve n1 1k\nR2 n1 Vs 1k\nC1 Vs 0 1n\n", "Ve"));
+    fixSelections(s, c, "0", undefined, true);
+    expect(s.output).toBe("Vs");
   });
 
   it("adds the source before .end, and the open circuit then has a transfer function", () => {
