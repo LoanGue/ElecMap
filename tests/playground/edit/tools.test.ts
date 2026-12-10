@@ -85,6 +85,79 @@ describe("playground editor tools", () => {
     expect(run(s, { kind: "click", at: { x: 50, y: 50 } }).state.selection).toBeUndefined();
   });
 
+  it("drags a part onto a nearby wire and inserts it on release, in one undo step", () => {
+    const from = { x: 8, y: 10 };
+    const at = { x: 8.3, y: 0.8 };
+    const { state, records } = run(
+      start(),
+      { kind: "dragStart", from, at: from, hit: R1 },
+      { kind: "drag", from, at: { x: 8, y: 5 } },
+      { kind: "drag", from, at },
+      { kind: "dragEnd", from, at },
+    );
+    expect(part(state, "R1")).toMatchObject({ x: 6, y: 0 });
+    expect(state.drawing.wires).toEqual([
+      { x1: 0, y1: 0, x2: 6, y2: 0 },
+      { x1: 10, y1: 0, x2: 20, y2: 0 },
+    ]);
+    expect(records).toEqual([start().drawing]);
+    expect(state.gesture).toBeUndefined();
+  });
+
+  it("records nothing for a drag that ends where it began, and Escape puts a drag back", () => {
+    const from = { x: 8, y: 10 };
+    const back = run(
+      start(),
+      { kind: "dragStart", from, at: from, hit: R1 },
+      { kind: "drag", from, at: { x: 8, y: 20 } },
+      { kind: "dragEnd", from, at: { x: 8.2, y: 10.1 } },
+    );
+    expect(back.records).toEqual([]);
+    const esc = run(
+      start(),
+      { kind: "dragStart", from, at: from, hit: R1 },
+      { kind: "drag", from, at: { x: 8, y: 20 } },
+      { kind: "key", key: "Escape" },
+    );
+    expect(part(esc.state, "R1")).toMatchObject({ x: 6, y: 10 });
+    expect(esc.state.gesture).toBeUndefined();
+  });
+
+  it("pulls a wire out of a pin", () => {
+    const pin = { kind: "pin", part: "R1", pin: 1, at: { x: 10, y: 10 } } as const;
+    const from = { x: 10, y: 10 };
+    const { state, records } = run(
+      start(),
+      { kind: "dragStart", from, at: from, hit: pin },
+      { kind: "drag", from, at: { x: 14, y: 12 } },
+      { kind: "dragEnd", from, at: { x: 14, y: 12 } },
+    );
+    expect(records).toHaveLength(1);
+    expect(state.drawing.wires.length).toBeGreaterThan(1);
+  });
+
+  it("moves a ground with its wire, and a wire's free ends", () => {
+    const d = { grounds: [{ x: 30, y: 0 }], wires: [{ x1: 20, y1: 0, x2: 30, y2: 0 }] };
+    const from = { x: 30, y: 0 };
+    const g = run(
+      start(d),
+      { kind: "dragStart", from, at: from, hit: { kind: "ground", index: 0 } },
+      { kind: "dragEnd", from, at: { x: 30, y: 4 } },
+    ).state;
+    expect(g.drawing.grounds).toEqual([{ x: 30, y: 4 }]);
+    const w = run(
+      start(),
+      {
+        kind: "dragStart",
+        from: { x: 5, y: 0 },
+        at: { x: 5, y: 0 },
+        hit: { kind: "wire", at: { x: 5, y: 0 } },
+      },
+      { kind: "dragEnd", from: { x: 5, y: 0 }, at: { x: 5, y: 3 } },
+    ).state;
+    expect(w.drawing.wires).toEqual([{ x1: 0, y1: 3, x2: 20, y2: 3 }]);
+  });
+
   it("answers the keys: tools, turn, delete, undo, Escape", () => {
     const sel = { ...start(), selection: R1 };
     expect(run(sel, { kind: "key", key: "w" }).state.tool).toEqual({ kind: "wire" });
