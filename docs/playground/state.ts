@@ -53,7 +53,7 @@ export function defaultState(example: Example): State {
     output: example.output ?? "",
     reference: "",
     outCurrent: "",
-    literal: false,
+    literal: true,
     fStart: "",
     fStop: "",
     mc: false,
