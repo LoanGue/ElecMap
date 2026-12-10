@@ -325,6 +325,9 @@ export function validateCircuit(input: unknown, ground = "0"): ValidationIssue[]
         });
       }
     }
+    if (c.type === "opamp" && c.ic !== undefined && c.vpos === undefined) {
+      error("INVALID_VALUE", `${c.id}: ic needs the rails vpos and vneg`, { componentId: c.id });
+    }
     if (c.type === "coupling") {
       const [a, b] = c.inductors;
       for (const l of [a, b]) {

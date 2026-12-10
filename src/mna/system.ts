@@ -179,6 +179,7 @@ export class MnaSystem {
         limited: () => (limited = true),
         gmin,
         time,
+        transient: charge !== undefined,
         current: (id) => this.currentProbe(id),
       };
       modelOf(c).load?.(c, ctx);

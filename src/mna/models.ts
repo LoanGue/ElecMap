@@ -103,6 +103,8 @@ export interface LoadContext {
   readonly gmin: number;
   /** Time of the solve (s), 0 outside transient analysis. */
   readonly time: number;
+  /** Solve of a transient analysis (its initial state included). */
+  readonly transient: boolean;
   /** Current of a component as a combination of unknowns (behavioural sources' `I()`). */
   current(id: string): ProbeForm;
 }
