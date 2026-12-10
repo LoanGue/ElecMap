@@ -1,8 +1,7 @@
 /**
- * Canvas editor of the playground, behind `?editor=canvas`: the same toolbar
- * and the same surface for the page as the SVG editor (editor.ts), drawn on a
- * `<canvas>` through the controller (canvas/controller.ts). Names, values,
- * labels and notes are edited in place, in a field over their text.
+ * Drawing editor of the playground: a toolbar and a palette over a `<canvas>`
+ * driven by the controller (canvas/controller.ts). Names, values, labels and
+ * notes are edited in place, in a field over their text.
  */
 import type { ComponentJSON, ElecMap } from "../../src";
 import { createHostedController } from "./canvas/hosted";
@@ -14,7 +13,7 @@ import type { Hosted } from "./canvas/hosted";
 import type { Highlights } from "./probe";
 import type { Strings } from "./i18n";
 import { markTool, paletteHtml, toolbarHtml } from "./editor-toolbar";
-import { clear, setDirectives } from "./edit/operations";
+import { clear } from "./edit/operations";
 import { onSegment } from "./model";
 import type { Drawing, Kind, Selection } from "./model";
 import { connect, toNetlist } from "./netlist";
@@ -32,13 +31,13 @@ export interface CanvasEditorHost {
   zoomed(): void;
 }
 
-/** Zoom controls of the page (the SVG editor's `Viewport` has the same). */
+/** Zoom controls of the page. */
 export interface ZoomView {
   readonly scale: number;
   manual: boolean;
   zoomIn(): void;
   zoomOut(): void;
-  fit(width?: number, height?: number, limit?: number): void;
+  fit(): void;
 }
 
 /** What a click on a wire or a part probes: the wire's node, or the part. */
@@ -116,17 +115,8 @@ export class CanvasEditor {
     this.render();
   }
 
-  /** The canvas fits itself to the drawing: the page's fit needs no size. */
-  extent(): { width: number; height: number } {
-    return { width: 0, height: 0 };
-  }
-
   netlist(): string {
     return toNetlist(this.drawing, connect(this.drawing));
-  }
-
-  setDirectives(text: string): void {
-    this.hosted.ctrl.commit(setDirectives(this.drawing, text));
   }
 
   palette(): void {
@@ -138,11 +128,6 @@ export class CanvasEditor {
   /** Repaints with fresh highlights, circuit values and symbol style. */
   render(): void {
     this.hosted.refresh();
-  }
-
-  /** Probe marks are painted with the drawing. */
-  highlighted(): void {
-    this.render();
   }
 
   private changed(): void {
