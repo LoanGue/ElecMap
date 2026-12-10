@@ -60,6 +60,14 @@ export function openInput(
 }
 
 /**
+ * Whether changing the `key` select may move the implicit source (it drives
+ * the input, chosen apart from the output), so the circuit must be recompiled.
+ */
+export function movesPort(key: string, port: string | undefined): boolean {
+  return port !== undefined && (key === "input" || key === "output");
+}
+
+/**
  * `netlist` with the implicit source on `node`: 1 V in AC, a unit step at
  * t = 0 in the transient, 0 V at the operating point.
  */

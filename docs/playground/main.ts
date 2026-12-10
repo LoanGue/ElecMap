@@ -18,7 +18,7 @@ import { STRINGS } from "./i18n";
 import { figure as plotFigure, onPlotLeave, onPlotMove, plotRegistry } from "./plots";
 import { highlights, probe } from "./probe";
 import type { ProbeKind } from "./probe";
-import { openInput, withPort } from "./ports";
+import { movesPort, openInput, withPort } from "./ports";
 import { defaultState, detectLang, fixSelections, sourceIds, toggle, VOLTAGE } from "./state";
 import type { State } from "./state";
 import { Viewport } from "./viewport";
@@ -939,7 +939,8 @@ function wire(): void {
     const key = el.dataset["bind"];
     if (key) {
       (state as unknown as Record<string, string>)[key] = el.value;
-      renderPanel();
+      if (movesPort(key, port)) compile();
+      else renderPanel();
       return;
     }
     const list = el.dataset["list"];
