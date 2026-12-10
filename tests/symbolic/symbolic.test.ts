@@ -127,6 +127,35 @@ describe("symbolic transfer functions", () => {
     expect(H.denominatorCoefficients).toHaveLength(2);
   });
 
+  it("merges components of the same name into one symbol", () => {
+    const sk = new ElecMap(
+      "V1 in 0 AC 1\nR1 in a 10k\nR2 a b 10k\nC1 a out 10n\nC2 b 0 10n\nE1 out 0 b 0 1",
+    );
+    const H = sk.symbolicTransferFunction({
+      output: "out",
+      names: { R1: "R", R2: "R", C1: "C", C2: "C" },
+    });
+    expect(H.toLatex()).toBe(
+      "\\frac{A_{E1}}{1 + R C \\left(3 - A_{E1}\\right) s + R^{2} C^{2} s^{2}}",
+    );
+    expect(H.symbols.map((s) => [s.id, s.shared])).toEqual([
+      ["R1", ["R2"]],
+      ["C1", ["C2"]],
+      ["E1", undefined],
+    ]);
+    const f0 = sk.transferFunction("out").naturalFrequency() as number;
+    expect(H.substitute().naturalFrequency()).toBeCloseTo(f0, 6);
+    expect(H.substitute({ R2: 20e3 }).naturalFrequency()).toBeCloseTo(f0 / 2, 6);
+    expect(H.substitute({ R1: 20e3, R2: 20e3 }).naturalFrequency()).toBeCloseTo(f0 / 2, 6);
+    expect(() => H.substitute({ R1: 10e3, R2: 20e3 })).toThrow(/share the symbol R/);
+  });
+
+  it("keeps apart symbols of one name but different kinds", () => {
+    const mixed = new ElecMap("V1 in 0 AC 1\nR1 in out 1k\nC1 out 0 1u");
+    const latex = mixed.symbolicTransferFunction({ output: "out", names: { R1: "X", C1: "X" } });
+    expect(latex.symbols).toHaveLength(2);
+  });
+
   it("derives literal impedances", () => {
     const c = new ElecMap("V1 in 0 1\nR1 in out 1k\nC1 out 0 1u\nR2 out 0 2k");
     const Z = c.symbolicImpedance("out");
