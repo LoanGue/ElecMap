@@ -147,7 +147,7 @@ describe("playground moves", () => {
     expect(shape(out.wires)).toEqual(["0,2-4,2"]);
   });
 
-  it("moves a text zone without touching wires", () => {
+  it("moves a note without touching wires", () => {
     const d = drawing({ notes: [{ x: 1, y: 2, text: "Note" }], wires: [w(1, 2, 5, 2)] });
     const out = move(d, { kind: "note", index: 0, to: p(4, 6) });
     expect(out.notes).toEqual([{ x: 4, y: 6, text: "Note" }]);
