@@ -133,7 +133,8 @@ a {
 
 button,
 select,
-input {
+input,
+.ed-props textarea {
   font: inherit;
   font-size: 0.85rem;
   color: var(--text);
@@ -1172,6 +1173,7 @@ body.pg-resizing {
   stroke: var(--accent);
 }
 .ed-canvas {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -1194,7 +1196,11 @@ body.pg-resizing {
 .ed-canvas.ed-on-pin {
   cursor: crosshair;
 }
-.ed-canvas[data-tool="select"] g[data-id] {
+.ed-canvas[data-tool="text"] {
+  cursor: text;
+}
+.ed-canvas[data-tool="select"] g[data-id],
+.ed-canvas[data-tool="select"] .ed-note {
   cursor: move;
 }
 .ed-dot {
@@ -1261,6 +1267,26 @@ body.pg-resizing {
 .ed-label.hl rect,
 .ed-label.hl path {
   stroke: var(--fig-hl);
+}
+.ed-note text {
+  fill: var(--fig-fg);
+  font-size: 13px;
+  white-space: pre;
+}
+.ed-inline {
+  position: absolute;
+  margin: 0;
+  border: none;
+  border-radius: 4px;
+  outline: 1.5px dashed var(--accent);
+  background: transparent;
+  color: var(--fig-fg);
+  resize: none;
+  overflow: hidden;
+  user-select: text;
+}
+.ed-props textarea {
+  width: 18rem;
 }
 .ed-status {
   min-height: 1.2rem;

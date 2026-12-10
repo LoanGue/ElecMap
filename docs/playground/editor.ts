@@ -26,14 +26,16 @@ import {
   TURN,
   TWO_TERMINAL,
 } from "./model";
-import type { Drawing, Kind, NetLabel, Part, Pt, Wire } from "./model";
+import type { Drawing, Kind, NetLabel, Part, Pt, Note, Wire } from "./model";
+import { noteAt, noteEnds, noteField, noteSvg } from "./editor-notes";
+import { addNote, setNote } from "./edit/operations";
 import { connect, toNetlist } from "./netlist";
 import type { Connectivity } from "./netlist";
 import { fromCircuit } from "./circuit-import";
 import { icon, placed } from "./symbols";
 
 export { connect, emptyDrawing, fromCircuit, icon, PALETTE, pinsOf, rotatable, toNetlist };
-export type { Connectivity, Drawing, Kind, NetLabel, Part, Wire };
+export type { Connectivity, Drawing, Kind, NetLabel, Part, Note, Wire };
 
 const key = (x: number, y: number): string => `${x},${y}`;
 
@@ -61,13 +63,15 @@ type Tool =
   | { kind: "wire" }
   | { kind: "place"; part: Kind }
   | { kind: "ground" }
-  | { kind: "label" };
+  | { kind: "label" }
+  | { kind: "text" };
 
 type Selection =
   | { kind: "part"; id: string }
   | { kind: "wire"; index: number }
   | { kind: "ground"; index: number }
-  | { kind: "label"; index: number };
+  | { kind: "label"; index: number }
+  | { kind: "note"; index: number };
 
 type Drag =
   | { kind: "move"; sel: Selection; start: Pt; from: Drawing; moved: boolean }
@@ -82,6 +86,7 @@ export class Editor {
   private selection: Selection | undefined;
   private drag: Drag | undefined;
   private cursor: Pt | undefined;
+  private inline: { index?: number; at: Pt; el: HTMLTextAreaElement } | undefined;
   private undoStack: string[] = [];
   private redoStack: string[] = [];
   private readonly canvas: HTMLElement;
@@ -105,6 +110,7 @@ export class Editor {
   <div class="ed-group">
     <button data-tool="ground" title="${t.ground} (G)">${GROUND_ICON}<span>${t.groundShort}</span></button>
     <button data-tool="label" title="${t.label} (N)">${LABEL_ICON}<span>${t.labelShort}</span></button>
+    <button data-tool="text" title="${t.textTool} (T)">${TEXT_ICON}<span>${t.textToolShort}</span></button>
   </div>
   <div class="ed-group ed-actions">
     <button data-action="rotate" title="${t.rotate} (R)">⟳</button>
@@ -132,22 +138,26 @@ export class Editor {
   /** Bounds of the drawing at scale 1, in pixels. */
   extent(): { width: number; height: number } {
     const d = this.drawing;
+    const notes = noteEnds(d.notes, U);
     const xs = [
       ...d.parts.flatMap((p) => pinsOf(p).map((q) => q.x)),
       ...d.wires.flatMap((w) => [w.x1, w.x2]),
       ...d.grounds.map((g) => g.x),
       ...d.labels.map((l) => l.x + l.name.length),
+      ...notes.xs,
     ];
     const ys = [
       ...d.parts.flatMap((p) => pinsOf(p).map((q) => q.y)),
       ...d.wires.flatMap((w) => [w.y1, w.y2]),
       ...d.grounds.map((g) => g.y + 2),
       ...d.labels.map((l) => l.y),
+      ...notes.ys,
     ];
     return { width: (Math.max(4, ...xs) + 3) * U, height: (Math.max(4, ...ys) + 3) * U };
   }
 
   setZoom(scale: number): void {
+    this.closeInline(true);
     this.zoom = scale;
     this.render();
   }
@@ -155,7 +165,8 @@ export class Editor {
   // ---------------------------------------------------------------- API
 
   load(d: Drawing): void {
-    this.drawing = d;
+    this.closeInline(false);
+    this.drawing = { ...emptyDrawing(), ...d, notes: d.notes ?? [] };
     this.selection = undefined;
     this.undoStack = [];
     this.redoStack = [];
@@ -305,7 +316,8 @@ export class Editor {
     if (sel.kind === "part") d.parts = d.parts.filter((p) => p.id !== sel.id);
     else if (sel.kind === "wire") d.wires.splice(sel.index, 1);
     else if (sel.kind === "ground") d.grounds.splice(sel.index, 1);
-    else d.labels.splice(sel.index, 1);
+    else if (sel.kind === "label") d.labels.splice(sel.index, 1);
+    else d.notes.splice(sel.index, 1);
     this.selection = undefined;
     this.update();
   }
@@ -343,6 +355,12 @@ export class Editor {
       points = pinsOf(p);
       p.x += dx;
       p.y += dy;
+    } else if (sel.kind === "note") {
+      const t = d.notes[sel.index];
+      if (!t) return d;
+      t.x += dx;
+      t.y += dy;
+      return d;
     } else if (sel.kind === "ground" || sel.kind === "label") {
       const g = sel.kind === "ground" ? d.grounds[sel.index] : d.labels[sel.index];
       if (!g) return d;
@@ -414,6 +432,8 @@ export class Editor {
 
   private hit(e: PointerEvent, exact: Pt): Selection | undefined {
     const d = this.drawing;
+    const note = noteAt(d.notes, { x: exact.x * U, y: exact.y * U });
+    if (note !== undefined) return { kind: "note", index: note };
     const near = (p: Pt, r: number) => Math.hypot(p.x - exact.x, p.y - exact.y) < r;
     const label = d.labels.findIndex(
       (l) =>
@@ -496,6 +516,11 @@ export class Editor {
         return;
       }
       const sel = this.hit(e as PointerEvent, this.at(e).exact);
+      if (sel?.kind === "note" && this.drawing.notes[sel.index]) {
+        e.preventDefault();
+        this.selection = sel;
+        return this.openInline(this.drawing.notes[sel.index] as Note, sel.index);
+      }
       if (sel) {
         this.selection = sel;
         this.renderProps();
@@ -508,11 +533,15 @@ export class Editor {
     });
     c.addEventListener("keydown", (e) => this.onKey(e));
     this.props.addEventListener("change", (e) => {
-      const input = e.target as HTMLInputElement;
+      const input = e.target as HTMLInputElement | HTMLTextAreaElement;
       this.setProp(input.dataset["prop"] ?? "", input.value);
     });
     this.props.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+      const el = e.target as HTMLElement;
+      if (e.key === "Enter" && (el.tagName !== "TEXTAREA" || e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        el.blur();
+      }
     });
     this.props.addEventListener("click", (e) => {
       const b = (e.target as Element).closest<HTMLButtonElement>("button[data-action]");
@@ -530,6 +559,7 @@ export class Editor {
   }
 
   private setTool(tool: Tool): void {
+    this.closeInline(true);
     this.tool = tool;
     this.drag = undefined;
     if (tool.kind !== "select") this.selection = undefined;
@@ -578,13 +608,60 @@ export class Editor {
     else if (k === "v") this.setTool({ kind: "select" });
     else if (k === "g") this.setTool({ kind: "ground" });
     else if (k === "n") this.setTool({ kind: "label" });
+    else if (k === "t") this.setTool({ kind: "text" });
+  }
+
+  private openInline(at: Pt, index?: number): void {
+    this.closeInline(true);
+    const el = noteField({
+      left: px(at.x) * this.zoom,
+      top: px(at.y) * this.zoom,
+      zoom: this.zoom,
+      text: index !== undefined ? (this.drawing.notes[index]?.text ?? "") : "",
+      placeholder: this.host.t.editor.textPlaceholder,
+      close: (commit, refocus) => this.closeInline(commit, refocus),
+    });
+    this.inline = index !== undefined ? { index, at, el } : { at, el };
+    this.render();
+    this.canvas.append(el);
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }
+
+  private closeInline(commit: boolean, refocus = false): void {
+    const cur = this.inline;
+    if (!cur) return;
+    this.inline = undefined;
+    cur.el.remove();
+    const next = !commit
+      ? this.drawing
+      : cur.index === undefined
+        ? addNote(this.drawing, cur.at, cur.el.value)
+        : setNote(this.drawing, cur.index, cur.el.value);
+    if (next !== this.drawing) {
+      this.snapshot();
+      this.drawing = next;
+      const idx = cur.index ?? next.notes.length - 1;
+      this.selection = next.notes[idx] ? { kind: "note", index: idx } : undefined;
+      this.update();
+    } else {
+      this.render();
+      this.renderProps();
+    }
+    if (refocus) this.canvas.focus();
   }
 
   private onDown(e: PointerEvent): void {
     if (e.button !== 0) return;
+    if (this.inline) return this.closeInline(true, true);
     const { grid, exact } = this.at(e);
-    this.canvas.focus();
     const tool = this.tool;
+    if (tool.kind === "text") {
+      e.preventDefault();
+      this.setTool({ kind: "select" });
+      return this.openInline(grid);
+    }
+    this.canvas.focus();
     if (tool.kind === "place") {
       this.place(tool.part, grid);
       if (!e.shiftKey) this.setTool({ kind: "select" });
@@ -743,6 +820,12 @@ export class Editor {
       }
       this.snapshot();
       l.name = v;
+    } else if (sel.kind === "note") {
+      const next = setNote(this.drawing, sel.index, value);
+      if (next === this.drawing) return;
+      this.snapshot();
+      this.drawing = next;
+      if (v === "") this.selection = undefined;
     } else return;
     this.update();
   }
@@ -784,17 +867,20 @@ export class Editor {
       nets.get(node)?.junctions.push({ x, y });
     }
     // Extent: the visible area at least, and everything drawn.
+    const notes = noteEnds(d.notes, U);
     const xs = [
       ...parts.flatMap((p) => pinsOf(p).map((q) => q.x)),
       ...d.wires.flatMap((w) => [w.x1, w.x2]),
       ...d.grounds.map((g) => g.x),
       ...d.labels.map((l) => l.x + l.name.length),
+      ...notes.xs,
     ];
     const ys = [
       ...parts.flatMap((p) => pinsOf(p).map((q) => q.y)),
       ...d.wires.flatMap((w) => [w.y1, w.y2]),
       ...d.grounds.map((g) => g.y + 2),
       ...d.labels.map((l) => l.y),
+      ...notes.ys,
     ];
     const viewW = Math.floor((this.canvas.clientWidth || 600) / (U * this.zoom)) - 2;
     const viewH = Math.floor((this.canvas.clientHeight || 420) / (U * this.zoom)) - 2;
@@ -834,8 +920,11 @@ export class Editor {
         `<g class="ed-label${sel}" data-node="${esc(conn.node.get(key(l.x, l.y)) ?? "")}"><circle cx="${x}" cy="${y}" r="2.5"/><path d="M${x} ${y}V${y - 8}"/><rect x="${x - 4}" y="${y - 26}" width="${w}" height="18" rx="4"/><text x="${x + 1}" y="${y - 13}">${esc(l.name)}</text></g>`,
       );
     });
-    // Selection.
+    // Notes, and the selected one's box.
     const sel = this.selection;
+    const selNote = sel?.kind === "note" ? sel.index : undefined;
+    overlay.push(...noteSvg(d.notes, U, this.inline?.index, selNote));
+    // Selection.
     if (sel?.kind === "part") {
       const p = d.parts.find((q) => q.id === sel.id);
       if (p) {
@@ -892,7 +981,9 @@ export class Editor {
     if (ghost)
       svg = svg.replace('class="c" data-id="__ghost"', 'class="c ed-ghost" data-id="__ghost"');
     const scroll = { left: this.canvas.scrollLeft, top: this.canvas.scrollTop };
-    this.canvas.innerHTML = svg;
+    const prev = this.inline ? this.canvas.querySelector("svg") : null;
+    if (prev) prev.outerHTML = svg;
+    else this.canvas.innerHTML = svg;
     const el = this.canvas.querySelector("svg");
     if (el && this.zoom !== 1) {
       for (const a of ["width", "height"]) {
@@ -902,7 +993,7 @@ export class Editor {
     this.canvas.scrollLeft = scroll.left;
     this.canvas.scrollTop = scroll.top;
     if (el) this.host.decorate(el);
-    if (d.parts.length === 0 && d.wires.length === 0 && this.tool.kind === "select") {
+    if (!d.parts.length && !d.wires.length && !d.notes.length && this.tool.kind === "select") {
       this.status.textContent = this.host.t.editor.empty;
     }
   }
@@ -924,6 +1015,10 @@ ${rotatable(p.kind) ? `<button data-action="rotate" title="${t.rotate} (R)">⟳<
       const l = this.drawing.labels[sel.index];
       if (l)
         html = `<label>${t.labelName}<input data-prop="name" value="${esc(l.name)}" spellcheck="false" size="8"></label><button data-action="delete" title="${t.delete}">🗑</button><span class="ed-hint">${t.labelHint}</span>`;
+    } else if (sel?.kind === "note") {
+      const note = this.drawing.notes[sel.index];
+      if (note)
+        html = `<label>${t.textProp}<textarea data-prop="text" rows="2" placeholder="${esc(t.textPlaceholder)}">${esc(note.text)}</textarea></label><button data-action="delete" title="${t.delete}">🗑</button><span class="ed-hint">${t.textHint}</span>`;
     } else if (sel) {
       html = `<button data-action="delete" title="${t.delete}">🗑 ${t.delete}</button>`;
     } else {
@@ -945,3 +1040,4 @@ const SELECT_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden
 const WIRE_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 6h10v12h8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="3" cy="6" r="2" fill="currentColor"/><circle cx="21" cy="18" r="2" fill="currentColor"/></svg>`;
 const GROUND_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3v9M5 12h14M8 16h8M11 20h2" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
 const LABEL_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 12l5-6h13v12H8z" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
+const TEXT_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 6h14M12 6v13M9 19h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
