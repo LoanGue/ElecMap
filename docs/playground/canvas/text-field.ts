@@ -9,8 +9,15 @@ import type { FieldPlace } from "./in-place";
 export interface TextField {
   /** Follows the text after a pan or a zoom. */
   place(p: FieldPlace): void;
-  /** Keeps the text, as Enter does. */
-  close(): void;
+  /** Keeps the text, as Enter does, or drops it, as Escape does. */
+  close(keep?: boolean): void;
+}
+
+/** Moves `ui` over its text at `p`, or closes it without a change when the text is gone
+ * (undone, deleted). */
+export function followText(ui: TextField, p: FieldPlace | undefined): void {
+  if (p) ui.place(p);
+  else ui.close(false);
 }
 
 /** Opens a field in `box` with `text` selected; `done` gets the text, or `undefined` on Escape. */
@@ -38,6 +45,7 @@ export function openField(
     "keydown",
     (e) => {
       e.stopPropagation();
+      if (e.isComposing) return;
       if (e.key === "Escape") finish(false);
       else if (e.key === "Enter" && !(p.multiline && e.shiftKey)) {
         e.preventDefault();
@@ -62,5 +70,5 @@ export function openField(
   box.append(el);
   el.focus();
   el.select();
-  return { place, close: () => finish(true) };
+  return { place, close: (keep = true) => finish(keep) };
 }

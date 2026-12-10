@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyField, fieldPlace, fieldText } from "../../../docs/playground/canvas/in-place";
-import type { FieldTarget } from "../../../docs/playground/canvas/in-place";
+import type { TextField } from "../../../docs/playground/canvas/text-field";
+import type { FieldPlace, FieldTarget } from "../../../docs/playground/canvas/in-place";
 import { NAME_FONT } from "../../../docs/playground/canvas/scene-text";
 import type { TextItem } from "../../../docs/playground/canvas/scene-text";
-import { openField } from "../../../docs/playground/canvas/text-field";
+import { followText, openField } from "../../../docs/playground/canvas/text-field";
 import { emptyDrawing } from "../../../docs/playground/model";
 import type { Drawing } from "../../../docs/playground/model";
 
@@ -74,7 +75,7 @@ describe("playground in-place fields", () => {
     expect(fieldPlace(d, lost, [], cam)).toBeUndefined();
   });
 
-  it("keeps the text on Enter or a press elsewhere, drops it on Escape", () => {
+  describe("field", () => {
     const listeners = (): Record<string, (e: object) => void> => ({});
     const make = () => {
       const on = listeners();
@@ -91,24 +92,51 @@ describe("playground in-place fields", () => {
     };
     const box = { ...make(), append: () => {} };
     let el = make();
-    vi.stubGlobal("document", { createElement: () => (el = make()) });
-    const place = fieldPlace(d, part("value"), [item("value", 60)], cam);
-    const run = (act: () => void) => {
+    beforeEach(() => vi.stubGlobal("document", { createElement: () => (el = make()) }));
+    const place = fieldPlace(d, part("value"), [item("value", 60)], cam) as FieldPlace;
+    const run = (act: (ui: TextField) => void, multiline = false) => {
       const done = vi.fn();
-      openField(box as never, place as never, "1k", done);
+      const ui = openField(box as never, { ...place, multiline } as never, "1k", done);
       el.value = "2k";
-      act();
+      act(ui);
       return done.mock.calls;
     };
-    const key = (k: string, shiftKey = false) => ({
+    const key = (k: string, shiftKey = false, isComposing = false) => ({
       key: k,
       shiftKey,
+      isComposing,
       stopPropagation: () => {},
       preventDefault: () => {},
     });
-    expect(run(() => el.on["keydown"]?.(key("Enter")))).toEqual([["2k"]]);
-    expect(run(() => el.on["keydown"]?.(key("Escape")))).toEqual([[undefined]]);
-    expect(run(() => box.on["pointerdown"]?.({ target: box }))).toEqual([["2k"]]);
-    expect(run(() => box.on["pointerdown"]?.({ target: el }))).toEqual([]);
+    it("keeps the text on Enter, a blur or a press elsewhere, drops it on Escape", () => {
+      expect(run(() => el.on["keydown"]?.(key("Enter")))).toEqual([["2k"]]);
+      expect(run(() => el.on["keydown"]?.(key("Escape")))).toEqual([[undefined]]);
+      expect(run(() => box.on["pointerdown"]?.({ target: box }))).toEqual([["2k"]]);
+      expect(run(() => box.on["pointerdown"]?.({ target: el }))).toEqual([]);
+      expect(run(() => el.on["blur"]?.({}))).toEqual([["2k"]]);
+    });
+
+    it("waits through a composition, and Shift+Enter only in a note", () => {
+      expect(run(() => el.on["keydown"]?.(key("Enter", false, true)))).toEqual([]);
+      expect(run(() => el.on["keydown"]?.(key("Enter", true)), true)).toEqual([]);
+      expect(run(() => el.on["keydown"]?.(key("Enter", true)))).toEqual([["2k"]]);
+    });
+
+    it("closes once, keeping or dropping the text", () => {
+      expect(run((ui) => ui.close())).toEqual([["2k"]]);
+      expect(run((ui) => ui.close(false))).toEqual([[undefined]]);
+      const twice = (ui: TextField) => {
+        ui.close(false);
+        ui.close();
+        el.on["blur"]?.({});
+      };
+      expect(run(twice)).toEqual([[undefined]]);
+    });
+
+    it("follows its text, and closes without a change once the text is gone", () => {
+      expect(run((ui) => followText(ui, { ...place, x: 5 }))).toEqual([]);
+      expect(el.style).toMatchObject({ left: "5px" });
+      expect(run((ui) => followText(ui, undefined))).toEqual([[undefined]]);
+    });
   });
 });
