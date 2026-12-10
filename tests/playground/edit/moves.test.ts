@@ -148,12 +148,12 @@ describe("playground moves", () => {
   });
 
   it("moves a text zone without touching wires", () => {
-    const d = drawing({ texts: [{ x: 1, y: 2, text: "Note" }], wires: [w(1, 2, 5, 2)] });
-    const out = move(d, { kind: "text", index: 0, to: p(4, 6) });
-    expect(out.texts).toEqual([{ x: 4, y: 6, text: "Note" }]);
+    const d = drawing({ notes: [{ x: 1, y: 2, text: "Note" }], wires: [w(1, 2, 5, 2)] });
+    const out = move(d, { kind: "note", index: 0, to: p(4, 6) });
+    expect(out.notes).toEqual([{ x: 4, y: 6, text: "Note" }]);
     expect(out.wires).toBe(d.wires);
-    expect(move(d, { kind: "text", index: 0, to: p(1, 2) })).toBe(d);
-    expect(move(d, { kind: "text", index: 2, to: p(0, 0) })).toBe(d);
+    expect(move(d, { kind: "note", index: 0, to: p(1, 2) })).toBe(d);
+    expect(move(d, { kind: "note", index: 2, to: p(0, 0) })).toBe(d);
   });
 
   it("leaves the given drawing and unknown items alone", () => {

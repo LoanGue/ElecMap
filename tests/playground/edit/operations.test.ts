@@ -5,7 +5,7 @@ import { connect } from "../../../docs/playground/netlist";
 import {
   addGround,
   addLabel,
-  addText,
+  addNote,
   clear,
   freeLabel,
   ghost,
@@ -14,7 +14,7 @@ import {
   renameLabel,
   rotate,
   setDirectives,
-  setText,
+  setNote,
 } from "../../../docs/playground/edit/operations";
 
 const drawing = (over: Partial<Drawing> = {}): Drawing => ({ ...emptyDrawing(), ...over });
@@ -202,16 +202,16 @@ describe("grounds, labels, clear and directives", () => {
     expect(setDirectives(d, ".param R=1k")).toBe(d);
   });
 
-  it("adds, updates and removes plain text zones, dropping blank text", () => {
+  it("adds, updates and removes notes, dropping blank text", () => {
     const d0 = emptyDrawing();
-    expect(addText(d0, { x: 2, y: 3 }, "   ")).toBe(d0);
-    const d1 = addText(d0, { x: 2, y: 3 }, "Input stage");
-    expect(d1.texts).toEqual([{ x: 2, y: 3, text: "Input stage" }]);
-    expect(setText(d1, 0, "Input stage")).toBe(d1);
-    expect(setText(d1, 5, "x")).toBe(d1);
-    const d2 = setText(d1, 0, "Line 1\nLine 2");
-    expect(d2.texts).toEqual([{ x: 2, y: 3, text: "Line 1\nLine 2" }]);
-    expect(setText(d2, 0, " \n ").texts).toEqual([]);
-    expect(remove(d2, { kind: "text", index: 0 }).texts).toEqual([]);
+    expect(addNote(d0, { x: 2, y: 3 }, "   ")).toBe(d0);
+    const d1 = addNote(d0, { x: 2, y: 3 }, "Input stage");
+    expect(d1.notes).toEqual([{ x: 2, y: 3, text: "Input stage" }]);
+    expect(setNote(d1, 0, "Input stage")).toBe(d1);
+    expect(setNote(d1, 5, "x")).toBe(d1);
+    const d2 = setNote(d1, 0, "Line 1\nLine 2");
+    expect(d2.notes).toEqual([{ x: 2, y: 3, text: "Line 1\nLine 2" }]);
+    expect(setNote(d2, 0, " \n ").notes).toEqual([]);
+    expect(remove(d2, { kind: "note", index: 0 }).notes).toEqual([]);
   });
 });

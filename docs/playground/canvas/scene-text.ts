@@ -5,7 +5,7 @@
  * editor.ts). Each item has a box, the edit target for hit testing. Strings
  * and text widths are injected: no DOM, no canvas.
  */
-import type { Drawing, Part, TextBox } from "../model";
+import type { Drawing, Note, Part } from "../model";
 import { placed } from "../symbols";
 import type { Scene } from "./scene";
 import { CELL } from "./sprites";
@@ -29,7 +29,7 @@ export interface Box {
 export type TextOwner =
   | { kind: "part"; id: string; role: "name" | "value" }
   | { kind: "label"; index: number }
-  | { kind: "text"; index: number };
+  | { kind: "note"; index: number };
 
 /** A line of text. The text is never rotated: the SVG editor keeps it upright. */
 export interface TextItem {
@@ -56,8 +56,9 @@ export interface TextOptions {
 export const NAME_FONT: TextFont = { family: "sans", weight: 600, size: 12 };
 export const VALUE_FONT: TextFont = { family: "sans", weight: 400, size: 12 };
 export const LABEL_FONT: TextFont = { family: "mono", weight: 600, size: 12 };
-export const TEXT = {
-  font: { family: "sans", weight: 400, size: 13 } as TextFont,
+/** Notes: font, line height, wrap width and padding of the box, in world pixels. */
+export const NOTE: { font: TextFont; line: number; maxWidth: number; pad: number } = {
+  font: { family: "sans", weight: 400, size: 13 },
   line: 17,
   maxWidth: 260,
   pad: 4,
@@ -87,18 +88,18 @@ export function wrapText(text: string, maxWidth: number, measure: (s: string) =>
   return out;
 }
 
-/** Wrapped lines and padded bounding box of a text annotation, in world pixels. */
-export function textBox(item: TextBox, measure: (line: string) => number) {
-  const lines = wrapText(item.text, TEXT.maxWidth, measure);
-  const w = Math.max(TEXT.font.size, ...lines.map(measure));
-  const p = TEXT.pad;
+/** Wrapped lines and padded bounding box of a note, in world pixels. */
+export function noteBox(item: Note, measure: (line: string) => number) {
+  const lines = wrapText(item.text, NOTE.maxWidth, measure);
+  const w = Math.max(NOTE.font.size, ...lines.map(measure));
+  const p = NOTE.pad;
   return {
     lines,
     box: {
       x: r(item.x * CELL - p),
       y: r(item.y * CELL - p),
       width: r(w + 2 * p),
-      height: r(lines.length * TEXT.line + 2 * p),
+      height: r(lines.length * NOTE.line + 2 * p),
     } as Box,
   };
 }
@@ -162,17 +163,17 @@ function labelText(name: string, at: Scene["labels"][number], opts: TextOptions)
   };
 }
 
-function noteText(item: TextBox, index: number, opts: TextOptions): TextItem[] {
-  const { lines, box: b } = textBox(item, (s) => opts.measure(s, TEXT.font));
+function noteText(item: Note, index: number, opts: TextOptions): TextItem[] {
+  const { lines, box: b } = noteBox(item, (s) => opts.measure(s, NOTE.font));
   const x = r(item.x * CELL);
-  const top = item.y * CELL + TEXT.font.size;
+  const top = item.y * CELL + NOTE.font.size;
   return lines.map((text, i) => ({
-    owner: { kind: "text", index },
+    owner: { kind: "note", index },
     text,
     x,
-    y: r(top + i * TEXT.line),
+    y: r(top + i * NOTE.line),
     align: "start",
-    font: TEXT.font,
+    font: NOTE.font,
     hl: false,
     box: b,
   }));
@@ -187,6 +188,6 @@ export function sceneText(d: Drawing, s: Scene, opts: TextOptions): TextItem[] {
       const l = d.labels[m.index];
       return l ? [labelText(l.name, m, opts)] : [];
     }),
-    ...d.texts.flatMap((item, index) => noteText(item, index, opts)),
+    ...d.notes.flatMap((item, index) => noteText(item, index, opts)),
   ];
 }

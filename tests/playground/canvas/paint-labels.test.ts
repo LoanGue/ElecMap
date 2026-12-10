@@ -109,9 +109,9 @@ describe("canvas labels and text", () => {
     expect(run(texts, bare).calls).toEqual([]);
   });
 
-  it("writes plain text zones in fg with no tag box", () => {
+  it("writes notes in fg with no tag box", () => {
     const base = input();
-    const d = { ...emptyDrawing(), texts: [{ x: 2, y: 3, text: "Stage 1" }] };
+    const d = { ...emptyDrawing(), notes: [{ x: 2, y: 3, text: "Stage 1" }] };
     base.text = sceneText(d, base.scene, {
       labelOf: () => ({ name: "", value: "" }),
       measure: (s) => s.length * 7,

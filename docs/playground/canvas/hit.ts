@@ -45,7 +45,7 @@ export function selectionOf(h: Hit): Selection {
       ? { kind: "part", id: h.owner.id }
       : h.owner.kind === "label"
         ? { kind: "label", index: h.owner.index }
-        : { kind: "text", index: h.owner.index };
+        : { kind: "note", index: h.owner.index };
   if (h.kind === "pin") return { kind: "part", id: h.part };
   return h;
 }
