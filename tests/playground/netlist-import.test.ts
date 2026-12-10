@@ -82,6 +82,15 @@ describe("importNetlist @integration", () => {
     expect(redrawn.notes[0]).not.toBe(current.notes[0]);
   });
 
+  it("keeps a display name whatever the case of the id in the text", () => {
+    const redrawn = drawingOf(
+      "V1 in 0 DC 5\nr1 in out 1k\nC1 out 0 100n\nR2 out 0 10k\n",
+      handDrawn(),
+      RC,
+    );
+    expect(redrawn.parts.find((p) => p.id === "r1")?.name).toBe("R_in");
+  });
+
   it("redraws when the previous text does not compile", () => {
     const current = handDrawn();
     const redrawn = drawingOf(RC, current, "R1 a\n");
