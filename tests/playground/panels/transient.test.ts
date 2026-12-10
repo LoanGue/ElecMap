@@ -80,6 +80,18 @@ describe("playground transient panel", () => {
     expect(lastOf(options?.panels[0]?.series[0]?.x)).toBeCloseTo(2e-3, 9);
   });
 
+  it("powers the op-amps of a circuit with no source and notes it, never for a linear one", () => {
+    const astable = "R1 out p 10k\nR2 p 0 10k\nR3 out m 10k\nC1 m 0 100n\nX1 p m out OPAMP\n";
+    const { html, calls } = panel(astable, { traces: ["out"], tStop: "5m", tStep: "2u" });
+    expect(html).toContain(STRINGS.en.supplyNote);
+    const y = Array.from(calls[0]?.options.panels[0]?.series[0]?.y ?? []);
+    expect([Math.min(...y), Math.max(...y)]).toEqual([
+      expect.closeTo(-15, 2),
+      expect.closeTo(15, 2),
+    ]);
+    expect(panel(RC, { traces: ["out"], tStop: "2m" }).html).not.toContain(STRINGS.en.supplyNote);
+  });
+
   it("adds a current panel in amperes below the voltages", () => {
     const { calls } = panel(RC, { traces: ["out"], currents: ["R1"], tStop: "1m" });
     const options = calls[0]?.options;
