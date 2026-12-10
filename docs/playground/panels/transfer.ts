@@ -6,7 +6,7 @@
  */
 import type { CircuitSymbol, ElecMap, OutputSpec, TransferOptions } from "../../../src";
 import { bodeControls, bodePlot, metrics } from "../bode";
-import { esc, message, option } from "../format";
+import { esc, message, option, partOption } from "../format";
 import { PORT, portNodes } from "../ports";
 import { sourceIds, VOLTAGE } from "../state";
 import type { Strings } from "../i18n";
@@ -47,7 +47,10 @@ export function transferSpec(
   return { spec, full, node };
 }
 
-/** Input, output and reference selects, and the numeric or literal switch. */
+/**
+ * Input, output and reference selects, and the numeric or literal switch.
+ * Parts are labelled with their display name from `shown`; values stay ids.
+ */
 export function transferControls(c: ElecMap, ctx: PanelContext): string {
   const { state, t, ground } = ctx;
   const nodes = portNodes(c.nodes(), ctx.drawn ?? false);
@@ -57,7 +60,7 @@ export function transferControls(c: ElecMap, ctx: PanelContext): string {
   <label>${t.input}
     <select data-bind="input">${ctx.port ? "" : option("", `${t.auto}`, state.input)}${sourceIds(c)
       .filter((id) => id !== PORT)
-      .map((id) => option(id, id, state.input))
+      .map((id) => partOption(id, state.input, ctx.shown))
       .join("")}${nodes
       .filter((n) => n !== state.output)
       .map((n) => option(`${VOLTAGE}${n}`, `V(${n})`, state.input))
@@ -71,7 +74,7 @@ export function transferControls(c: ElecMap, ctx: PanelContext): string {
     ${
       state.outKind === "voltage"
         ? `<select data-bind="output">${nodes.map((n) => option(n, n, state.output)).join("")}</select>`
-        : `<select data-bind="outCurrent">${ids.map((n) => option(n, n, state.outCurrent)).join("")}</select>`
+        : `<select data-bind="outCurrent">${ids.map((id) => partOption(id, state.outCurrent, ctx.shown)).join("")}</select>`
     }</label>
   ${
     state.outKind === "voltage"

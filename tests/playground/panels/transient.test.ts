@@ -22,13 +22,19 @@ const COUPLED = "V1 in 0 1\nR1 in a 1k\nL1 a 0 1m\nL2 b 0 1m\nR2 b 0 1k\nK1 L1 L
 const base = defaultState(EXAMPLES[0] as (typeof EXAMPLES)[0]);
 
 /** The Transient tab of `netlist`, with the arguments given to the figure builder. */
-function panel(netlist: string, over: Partial<State>, lang: Lang = "en") {
+function panel(
+  netlist: string,
+  over: Partial<State>,
+  lang: Lang = "en",
+  shown?: Record<string, string>,
+) {
   const calls: { options: PlotOptions; units: [string, number][] }[] = [];
   const ctx: PanelContext = {
     state: { ...base, output: "out", tStop: "", tStep: "", currents: [], ...over },
     t: STRINGS[lang],
     selected: undefined,
     ground: "0",
+    ...(shown ? { shown } : {}),
     figure: (options, units) => {
       calls.push({ options, units });
       return "FIG";
@@ -160,6 +166,26 @@ describe("playground transient panel", () => {
       );
     expect(last("gear2")).toBeCloseTo(0.6305, 3);
     expect(last("euler")).toBeCloseTo(0.6145, 3);
+  });
+
+  it("labels the current boxes and traces with the display names, values kept as ids", () => {
+    const shown = { R1: "Rload", C1: "C₁" };
+    const { html, calls } = panel(RC, { traces: [], currents: ["R1"], tStop: "1m" }, "en", shown);
+    expect(checks(html, "currents")).toEqual(["V1", "R1*", "C1"]);
+    expect(html).toContain('value="R1" checked><code title="R1">Rload</code></label>');
+    expect(html).toContain('value="V1"><code>V1</code></label>');
+    expect(calls[0]?.options.panels[0]?.series[0]?.label).toBe("I(Rload)");
+    const plain = panel(RC, { traces: [], currents: ["R1"], tStop: "1m" });
+    expect(plain.calls[0]?.options.panels[0]?.series[0]?.label).toBe("I(R1)");
+  });
+
+  it("escapes a display name in the boxes and the legend", () => {
+    const shown = { R1: "<b>R&1</b>" };
+    const { html, calls } = panel(RC, { traces: [], currents: ["R1"], tStop: "1m" }, "en", shown);
+    expect(html).toContain('<code title="R1">&lt;b&gt;R&amp;1&lt;/b&gt;</code>');
+    expect(html).not.toContain("<b>");
+    const label = calls[0]?.options.panels[0]?.series[0]?.label;
+    expect(label).toBe("I(&lt;b&gt;R&amp;1&lt;/b&gt;)");
   });
 });
 

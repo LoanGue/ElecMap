@@ -11,14 +11,20 @@ import { defaultState } from "../../../docs/playground/state";
 const DIVIDER = "V1 in 0 10\nR1 in out 1k\nR2 out 0 1k\n";
 const DIODE = "V1 in 0 5\nR1 in a 1k\nD1 a 0 D\n.model D D\n";
 
-/** The DC tab of `netlist`, with `selected` highlighted. */
-function panel(netlist: string, selected?: string, lang: Lang = "en"): string {
+/** The DC tab of `netlist`, with `selected` highlighted and the display names `shown`. */
+function panel(
+  netlist: string,
+  selected?: string,
+  lang: Lang = "en",
+  shown?: Record<string, string>,
+): string {
   const ctx: PanelContext = {
     state: defaultState(EXAMPLES[0] as (typeof EXAMPLES)[0]),
     t: STRINGS[lang],
     selected,
     ground: "0",
     figure: () => "FIG",
+    ...(shown ? { shown } : {}),
   };
   return dcPanel(new ElecMap(netlist), ctx);
 }
@@ -68,6 +74,16 @@ describe("playground DC panel", () => {
     expect(panel(DIVIDER, "R2")).toContain(`<tr data-id="R2" class="sel">`);
     expect(panel(DIVIDER, "R1")).toContain(`<tr data-id="R1" class="sel">`);
     expect(panel(DIVIDER)).not.toContain(`class="sel"`);
+  });
+
+  it("shows the display names with the SPICE id as tooltip, keeping the ids as keys", () => {
+    const html = panel(DIVIDER, "R2", "en", { R1: "Rtop", R2: "R₂" });
+    expect(row(html, "R1")).toContain('<td><code title="R1">Rtop</code></td>');
+    expect(html).toMatch(/<tr data-id="R2" class="sel"><td><code title="R2">R₂<\/code>/);
+    expect(row(html, "V1")).toContain("<td><code>V1</code></td>");
+    expect(row(panel(DIVIDER), "R1")).toContain("<td><code>R1</code></td>");
+    const odd = panel(DIVIDER, undefined, "en", { R1: '<img src=x>"' });
+    expect(row(odd, "R1")).toContain('<code title="R1">&lt;img src=x&gt;&quot;</code>');
   });
 
   it("says how the operating point was solved", () => {

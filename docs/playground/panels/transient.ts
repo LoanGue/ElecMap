@@ -7,7 +7,7 @@
  */
 import type { ElecMap } from "../../../src";
 import type { Panel } from "../../site/plot";
-import { esc, option, parseNumber, si, spice } from "../format";
+import { esc, option, parseNumber, partName, si, spice } from "../format";
 import type { State } from "../state";
 import { supplied } from "../supply";
 import type { PanelContext } from "./context";
@@ -30,19 +30,24 @@ export function defaultStop(c: ElecMap, state: State): number {
 
 /**
  * The stop time, step and method inputs, then a checkbox per node voltage and
- * per component current (couplings carry none). `tStop` is the parsed stop
- * time, which gives the step placeholder.
+ * per component current (couplings carry none), labelled with the display
+ * name from `shown`. `tStop` is the parsed stop time, which gives the step
+ * placeholder.
  */
-export function transientControls(c: ElecMap, { state, t }: PanelContext, tStop: number): string {
+export function transientControls(
+  c: ElecMap,
+  { state, t, shown }: PanelContext,
+  tStop: number,
+): string {
   const nodes = c.nodes();
   const ids = c
     .components()
     .filter((x) => x.type !== "coupling")
     .map((x) => x.id);
-  const check = (list: string[], key: string, value: string) =>
+  const check = (list: string[], key: string, value: string, label: string) =>
     `<label class="pg-check"><input type="checkbox" data-list="${key}" value="${esc(value)}"${
       list.includes(value) ? " checked" : ""
-    }><code>${esc(value)}</code></label>`;
+    }>${label}</label>`;
   return `
 <div class="pg-controls">
   <label>${t.tStop}<input data-bind="tStop" value="${esc(state.tStop)}" size="7"> s</label>
@@ -52,8 +57,8 @@ export function transientControls(c: ElecMap, { state, t }: PanelContext, tStop:
     .join("")}</select></label>
 </div>
 <div class="pg-traces">
-  <div><span>${t.voltages}</span>${nodes.map((n) => check(state.traces, "traces", n)).join("")}</div>
-  <div><span>${t.currents}</span>${ids.map((id) => check(state.currents, "currents", id)).join("")}</div>
+  <div><span>${t.voltages}</span>${nodes.map((n) => check(state.traces, "traces", n, `<code>${esc(n)}</code>`)).join("")}</div>
+  <div><span>${t.currents}</span>${ids.map((id) => check(state.currents, "currents", id, partName(id, shown))).join("")}</div>
 </div>`;
 }
 
@@ -91,7 +96,11 @@ export function transientPanel(c: ElecMap, ctx: PanelContext): string {
   }
   if (state.currents.length > 0) {
     panels.push({
-      series: state.currents.map((id) => ({ x, y: result.current(id), label: `I(${id})` })),
+      series: state.currents.map((id) => ({
+        x,
+        y: result.current(id),
+        label: `I(${esc(ctx.shown?.[id] ?? id)})`,
+      })),
       yLabel: t.currentAxis,
     });
     units.push(["A", 4]);
