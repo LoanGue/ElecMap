@@ -6,7 +6,8 @@
 import type { ComponentJSON } from "../../../src";
 import type { Highlights } from "../probe";
 import { emptyDrawing } from "../model";
-import type { Drawing } from "../model";
+import type { Drawing, Part } from "../model";
+import { displayName } from "../edit/naming";
 import type { Effect } from "../edit/tools";
 import { fit, zoomAt } from "./camera";
 import type { Bounds, Camera } from "./camera";
@@ -34,6 +35,15 @@ export interface HostedOptions {
 const STEP = 1.25;
 /** Screen pixels kept free around a fitted drawing. */
 const MARGIN = 32;
+
+/**
+ * Strings painted next to a part: its display name (the chosen one, else the
+ * id with a subscript) and its value. The SPICE id stays in the netlist.
+ */
+export const labelOf = (p: Part): { name: string; value: string } => ({
+  name: displayName(p),
+  value: p.value,
+});
 
 /** World box around the drawing's points and texts, three cells wider on each side. */
 export function bounds(d: Drawing, v: { text: readonly Pick<TextItem, "box">[] }): Bounds {
@@ -67,7 +77,6 @@ export function createHostedController(box: HTMLElement, o: HostedOptions) {
       highlight: o.highlight(),
       ...overlay,
     });
-    const labelOf = (p: { id: string; value: string }) => ({ name: p.id, value: p.value });
     return { scene: s, text: sceneText(d, s, { labelOf, measure: text.measure }) };
   };
   const host = new CanvasHost(box, {
