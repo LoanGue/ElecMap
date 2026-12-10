@@ -27,8 +27,7 @@ import {
   TWO_TERMINAL,
 } from "./model";
 import type { Drawing, Kind, NetLabel, Part, Pt, Note, Wire } from "./model";
-import { cssFont } from "./canvas/paint-labels";
-import { NOTE, noteBox } from "./canvas/scene-text";
+import { noteAt, noteEnds, noteField, noteSvg } from "./editor-notes";
 import { addNote, setNote } from "./edit/operations";
 import { connect, toNetlist } from "./netlist";
 import type { Connectivity } from "./netlist";
@@ -39,16 +38,6 @@ export { connect, emptyDrawing, fromCircuit, icon, PALETTE, pinsOf, rotatable, t
 export type { Connectivity, Drawing, Kind, NetLabel, Part, Note, Wire };
 
 const key = (x: number, y: number): string => `${x},${y}`;
-
-let measureCtx: CanvasRenderingContext2D | null | undefined;
-function measureText(line: string): number {
-  if (measureCtx === undefined) {
-    measureCtx =
-      typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
-    if (measureCtx) measureCtx.font = cssFont(NOTE.font);
-  }
-  return measureCtx ? measureCtx.measureText(line).width : line.length * 7.2;
-}
 
 // --------------------------------------------------------------- drawing
 
@@ -149,20 +138,20 @@ export class Editor {
   /** Bounds of the drawing at scale 1, in pixels. */
   extent(): { width: number; height: number } {
     const d = this.drawing;
-    const boxes = d.notes.map((t) => noteBox(t, measureText).box);
+    const notes = noteEnds(d.notes, U);
     const xs = [
       ...d.parts.flatMap((p) => pinsOf(p).map((q) => q.x)),
       ...d.wires.flatMap((w) => [w.x1, w.x2]),
       ...d.grounds.map((g) => g.x),
       ...d.labels.map((l) => l.x + l.name.length),
-      ...boxes.map((b) => (b.x + b.width) / U),
+      ...notes.xs,
     ];
     const ys = [
       ...d.parts.flatMap((p) => pinsOf(p).map((q) => q.y)),
       ...d.wires.flatMap((w) => [w.y1, w.y2]),
       ...d.grounds.map((g) => g.y + 2),
       ...d.labels.map((l) => l.y),
-      ...boxes.map((b) => (b.y + b.height) / U),
+      ...notes.ys,
     ];
     return { width: (Math.max(4, ...xs) + 3) * U, height: (Math.max(4, ...ys) + 3) * U };
   }
@@ -443,12 +432,8 @@ export class Editor {
 
   private hit(e: PointerEvent, exact: Pt): Selection | undefined {
     const d = this.drawing;
-    const world = { x: exact.x * U, y: exact.y * U };
-    for (let i = d.notes.length - 1; i >= 0; i--) {
-      const b = noteBox(d.notes[i] as Note, measureText).box;
-      if (world.x >= b.x && world.x <= b.x + b.width && world.y >= b.y && world.y <= b.y + b.height)
-        return { kind: "note", index: i };
-    }
+    const note = noteAt(d.notes, { x: exact.x * U, y: exact.y * U });
+    if (note !== undefined) return { kind: "note", index: note };
     const near = (p: Pt, r: number) => Math.hypot(p.x - exact.x, p.y - exact.y) < r;
     const label = d.labels.findIndex(
       (l) =>
@@ -628,31 +613,17 @@ export class Editor {
 
   private openInline(at: Pt, index?: number): void {
     this.closeInline(true);
-    const el = document.createElement("textarea");
-    el.className = "ed-inline";
-    el.rows = 1;
-    el.placeholder = this.host.t.editor.textPlaceholder;
-    el.value = index !== undefined ? (this.drawing.notes[index]?.text ?? "") : "";
-    const z = this.zoom;
-    el.style.cssText = `left:${(px(at.x) - NOTE.pad) * z}px;top:${(px(at.y) - NOTE.pad) * z}px;font-size:${NOTE.font.size * z}px;line-height:${NOTE.line * z}px;padding:${NOTE.pad * z}px;width:${(NOTE.maxWidth + 2 * NOTE.pad) * z}px`;
-    const fit = () => {
-      el.style.height = "auto";
-      el.style.height = `${el.scrollHeight}px`;
-    };
-    el.oninput = fit;
-    el.onpointerdown = el.ondblclick = (e) => e.stopPropagation();
-    el.onkeydown = (e) => {
-      e.stopPropagation();
-      if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
-        e.preventDefault();
-        this.closeInline(e.key === "Enter", true);
-      }
-    };
-    el.onblur = () => this.closeInline(true);
+    const el = noteField({
+      left: px(at.x) * this.zoom,
+      top: px(at.y) * this.zoom,
+      zoom: this.zoom,
+      text: index !== undefined ? (this.drawing.notes[index]?.text ?? "") : "",
+      placeholder: this.host.t.editor.textPlaceholder,
+      close: (commit, refocus) => this.closeInline(commit, refocus),
+    });
     this.inline = index !== undefined ? { index, at, el } : { at, el };
     this.render();
     this.canvas.append(el);
-    fit();
     el.focus();
     el.setSelectionRange(el.value.length, el.value.length);
   }
@@ -896,20 +867,20 @@ export class Editor {
       nets.get(node)?.junctions.push({ x, y });
     }
     // Extent: the visible area at least, and everything drawn.
-    const noteBoxes = d.notes.map((t) => noteBox(t, measureText));
+    const notes = noteEnds(d.notes, U);
     const xs = [
       ...parts.flatMap((p) => pinsOf(p).map((q) => q.x)),
       ...d.wires.flatMap((w) => [w.x1, w.x2]),
       ...d.grounds.map((g) => g.x),
       ...d.labels.map((l) => l.x + l.name.length),
-      ...noteBoxes.map(({ box: b }) => (b.x + b.width) / U),
+      ...notes.xs,
     ];
     const ys = [
       ...parts.flatMap((p) => pinsOf(p).map((q) => q.y)),
       ...d.wires.flatMap((w) => [w.y1, w.y2]),
       ...d.grounds.map((g) => g.y + 2),
       ...d.labels.map((l) => l.y),
-      ...noteBoxes.map(({ box: b }) => (b.y + b.height) / U),
+      ...notes.ys,
     ];
     const viewW = Math.floor((this.canvas.clientWidth || 600) / (U * this.zoom)) - 2;
     const viewH = Math.floor((this.canvas.clientHeight || 420) / (U * this.zoom)) - 2;
@@ -949,17 +920,11 @@ export class Editor {
         `<g class="ed-label${sel}" data-node="${esc(conn.node.get(key(l.x, l.y)) ?? "")}"><circle cx="${x}" cy="${y}" r="2.5"/><path d="M${x} ${y}V${y - 8}"/><rect x="${x - 4}" y="${y - 26}" width="${w}" height="18" rx="4"/><text x="${x + 1}" y="${y - 13}">${esc(l.name)}</text></g>`,
       );
     });
-    // Text zones.
-    d.notes.forEach((note, i) => {
-      if (this.inline?.index === i) return;
-      const [x, top] = [px(note.x), px(note.y) + NOTE.font.size];
-      const tspans = (noteBoxes[i]?.lines ?? [])
-        .map((line, k) => `<tspan x="${x}" y="${top + k * NOTE.line}">${esc(line)}</tspan>`)
-        .join("");
-      overlay.push(`<g class="ed-note" data-text="${i}"><text>${tspans}</text></g>`);
-    });
-    // Selection.
+    // Notes, and the selected one's box.
     const sel = this.selection;
+    const selNote = sel?.kind === "note" ? sel.index : undefined;
+    overlay.push(...noteSvg(d.notes, U, this.inline?.index, selNote));
+    // Selection.
     if (sel?.kind === "part") {
       const p = d.parts.find((q) => q.id === sel.id);
       if (p) {
@@ -986,12 +951,6 @@ export class Editor {
       if (g)
         overlay.push(
           `<rect class="ed-sel" x="${px(g.x - 0.8)}" y="${px(g.y - 0.3)}" width="${1.6 * U}" height="${1.9 * U}" rx="4"/>`,
-        );
-    } else if (sel?.kind === "note" && this.inline?.index !== sel.index) {
-      const b = noteBoxes[sel.index]?.box;
-      if (b)
-        overlay.push(
-          `<rect class="ed-sel" x="${b.x + U}" y="${b.y + U}" width="${b.width}" height="${b.height}" rx="4"/>`,
         );
     }
     // Wire being drawn, and the cursor.

@@ -1275,12 +1275,12 @@ body.pg-resizing {
 }
 .ed-inline {
   position: absolute;
-  border: 1.5px dashed var(--accent);
+  margin: 0;
+  border: none;
   border-radius: 4px;
+  outline: 1.5px dashed var(--accent);
   background: transparent;
   color: var(--fig-fg);
-  font-family: inherit;
-  outline: none;
   resize: none;
   overflow: hidden;
   user-select: text;
