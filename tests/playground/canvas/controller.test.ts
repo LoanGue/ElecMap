@@ -15,12 +15,12 @@ const bare = (): Drawing => ({ ...emptyDrawing(), wires: [{ x1: 0, y1: 0, x2: 20
 const R1: Part = { id: "R1", kind: "resistor", x: 6, y: 10, dir: "right", value: "1k" };
 const withR1 = (): Drawing => ({ ...bare(), parts: [R1] });
 
-/** A controller on a bare wire (0,0)-(20,0), identity camera: grid point (x, y) is screen (20x, 20y). */
-function setup() {
+/** A controller on a bare wire (0,0)-(20,0) by default, identity camera: grid point (x, y) is screen (20x, 20y). */
+function setup(start = bare()) {
   const effects: Effect[] = [];
   let changes = 0;
   const c = createController({
-    drawing: bare(),
+    drawing: start,
     render: (d, ov) => {
       const s = scene(d, { style: "iec", sprites, ...ov });
       const labelOf = (p: Part) => ({ name: p.id, value: p.value });
@@ -103,7 +103,7 @@ describe("playground canvas controller", () => {
     expect(changes()).toBe(before + 1);
   });
 
-  it("records outside changes once, and starts over on load", () => {
+  it("records outside changes once, and drops the redo steps on load", () => {
     const { c } = setup();
     const d = { ...bare(), grounds: [{ x: 0, y: 0 }] };
     c.commit(d);
@@ -114,6 +114,39 @@ describe("playground canvas controller", () => {
     c.load(d);
     expect(c.canRedo()).toBe(false);
     expect(c.state().drawing).toBe(d);
+  });
+
+  it("makes a load one undo step, except over an empty page", () => {
+    const { c } = setup(emptyDrawing());
+    c.load(withR1());
+    expect(c.canUndo()).toBe(false);
+    const d = { ...bare(), grounds: [{ x: 0, y: 0 }] };
+    c.load(d);
+    c.key({ key: "z", ctrl: true });
+    expect(c.state().drawing).toEqual(withR1());
+    expect(c.canUndo()).toBe(false);
+    c.key({ key: "y", ctrl: true });
+    expect(c.state().drawing).toEqual(d);
+  });
+
+  it("keeps the way back past a drawing emptied by hand, and settles a drag before a load", () => {
+    const { c, ev } = setup();
+    c.commit(withR1());
+    c.commit(emptyDrawing());
+    c.load(bare());
+    c.key({ key: "z", ctrl: true });
+    expect(c.state().drawing).toEqual(emptyDrawing());
+    c.key({ key: "z", ctrl: true });
+    expect(c.state().drawing).toEqual(withR1());
+    ev("move", 160, 200);
+    ev("down", 160, 200);
+    ev("move", 160, 300);
+    ev("move", 160, 400);
+    expect(c.state().drawing.parts[0]?.y).toBe(20);
+    c.load(bare());
+    expect(c.state().gesture).toBeUndefined();
+    c.key({ key: "z", ctrl: true });
+    expect(c.state().drawing).toEqual(withR1());
   });
 
   it("undoes a drag in progress back to the drawing it began on", () => {
