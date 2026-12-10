@@ -8,7 +8,7 @@ import type { ComponentJSON, ElecMap } from "../../src";
 import { createHostedController } from "./canvas/hosted";
 import { applyField, fieldPlace, fieldText } from "./canvas/in-place";
 import type { FieldTarget } from "./canvas/in-place";
-import { openField } from "./canvas/text-field";
+import { followText, openField } from "./canvas/text-field";
 import type { TextField } from "./canvas/text-field";
 import type { Hosted } from "./canvas/hosted";
 import type { Highlights } from "./probe";
@@ -97,7 +97,7 @@ export class CanvasEditor {
   }
 
   load(d: Drawing): void {
-    this.field?.ui.close();
+    this.field?.ui.close(false);
     this.notified = d;
     this.hosted.ctrl.load(d);
     this.hosted.zoom.fit();
@@ -140,8 +140,7 @@ export class CanvasEditor {
   private changed(): void {
     const s = this.hosted.ctrl.state();
     markTool(this.root, this.hosted.canvas.parentElement as HTMLElement, s.tool);
-    const place = this.field && this.place(this.field.target);
-    if (place) this.field?.ui.place(place);
+    this.follow();
     if (s.drawing === this.notified || s.gesture?.kind === "move") return;
     this.notified = s.drawing;
     this.host.changed(this.netlist());
@@ -152,6 +151,12 @@ export class CanvasEditor {
     else if (e.kind === "note") this.edit({ kind: "new-note", at: e.at });
     const p = e.kind === "probe" ? probeOf(this.drawing, e.selection) : undefined;
     if (p) this.host.probe(p.kind, p.value);
+  }
+
+  /** The open field follows its text. Closing it here hands focus back to the canvas
+   * through the field's `done`. */
+  private follow(): void {
+    if (this.field) followText(this.field.ui, this.place(this.field.target));
   }
 
   private place(t: FieldTarget) {
