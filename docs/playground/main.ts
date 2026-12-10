@@ -11,6 +11,7 @@ import { transferPanel } from "./panels/transfer";
 import { transientPanel } from "./panels/transient";
 import { Editor, emptyDrawing, fromCircuit } from "./editor";
 import type { Drawing } from "./editor";
+import { symbolNames } from "./edit/naming";
 import { EXAMPLES } from "./examples";
 import { esc, message, spice } from "./format";
 import type { Tab } from "./examples";
@@ -468,7 +469,9 @@ function figure(options: PlotOptions, units: [string, number][]): string {
 
 /** What the analysis panels read from the page, built on each render. */
 function panelContext(): PanelContext {
-  return { state, t, selected, ground, figure, port, drawn: state.mode === "draw" };
+  const drawn = state.mode === "draw";
+  const names = drawn && blocks ? { names: symbolNames(blocks.drawing) } : {};
+  return { state, t, selected, ground, figure, port, drawn, ...names };
 }
 
 // ------------------------------------------------------------------ share
@@ -736,7 +739,7 @@ function loadExample(id: string): void {
   state.fStop = "";
   state.zA = e.port?.[0] ?? "";
   state.zB = e.port?.[1] ?? "";
-  state.literal = false;
+  state.literal = true;
   selected = undefined;
   $<HTMLTextAreaElement>("#pg-netlist").value = state.netlist;
   if (schematicView) schematicView.manual = false;

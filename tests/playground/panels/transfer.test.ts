@@ -14,13 +14,19 @@ const SCHMITT = "V1 n1 0 1\nR3 in n1 1k\nX1 n2 in out OPAMP\nR2 n2 out 1k\nR1 n2
 const base: State = { ...defaultState(EXAMPLES[0] as (typeof EXAMPLES)[0]), output: "out" };
 
 /** The Transfer tab of `netlist`, with the options given to the figure builder. */
-function panel(over: Partial<State> = {}, netlist = RC, ground = "0") {
+function panel(
+  over: Partial<State> = {},
+  netlist = RC,
+  ground = "0",
+  names?: Record<string, string>,
+) {
   const calls: PlotOptions[] = [];
   const ctx: PanelContext = {
     state: { ...base, ...over },
     t,
     selected: undefined,
     ground,
+    ...(names ? { names } : {}),
     figure: (o) => {
       calls.push(o);
       return "FIG";
@@ -58,7 +64,7 @@ describe("playground transfer panel", () => {
   });
 
   it("renders H(s), the input select and a Bode plot for an RC", () => {
-    const { html, calls } = panel();
+    const { html, calls } = panel({ literal: false });
     expect(tex(html)).toBe("H(s) = \\frac{1}{1 + 0.001\\,s}");
     expect(html).toContain('<select data-bind="input">');
     expect(html).toContain('<option value="V1">V1</option>');
@@ -82,6 +88,25 @@ describe("playground transfer panel", () => {
     expect(tex(html)).toMatch(/^\\frac\{I\(s\)\}\{V_\{in\}\(s\)\} = /);
     expect(html).toContain('<select data-bind="outCurrent">');
     expect(html).not.toContain('data-bind="reference"');
+  });
+
+  it("opens on the literal form, the numeric one a click away", () => {
+    const html = panel({ input: "V1" }).html;
+    expect(tex(html)).toBe("H(s) = \\frac{1}{1 + R_{1} C_{1} s}");
+    expect(html).toContain('data-literal="1" class="on"');
+    expect(html).toContain('data-literal="0" class=""');
+  });
+
+  it("writes the display names, merging equal ones, and flags merged parts of different values", () => {
+    const sk = "V1 in 0 AC 1\nR1 in a 10k\nR2 a b 10k\nC1 a out 10n\nC2 b 0 10n\nE1 out 0 b 0 1\n";
+    const names = { R1: "R", R2: "R", C1: "C", C2: "C" };
+    const html = panel({ input: "V1" }, sk, "0", names).html;
+    expect(tex(html)).toBe(
+      "H(s) = \\frac{A_{E1}}{1 + R C \\left(3 - A_{E1}\\right) s + R^{2} C^{2} s^{2}}",
+    );
+    expect(html).not.toContain(t.sharedName);
+    const uneven = panel({ input: "V1" }, sk.replace("R2 a b 10k", "R2 a b 22k"), "0", names);
+    expect(uneven.html).toContain(`${t.sharedName}: R1, R2</p>`);
   });
 
   it("shows the literal form, or why it is unavailable", () => {

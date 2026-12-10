@@ -3,6 +3,7 @@
  * display name (`R_load`) shown on the drawing, which may repeat. Pure
  * functions of the drawing.
  */
+import { idToLatex } from "../../../src";
 import { cleanName } from "../model";
 import type { Drawing, Part } from "../model";
 
@@ -22,6 +23,20 @@ export function subscript(id: string): string {
 
 /** Name shown on the drawing: the one the user chose, else the id with a subscript. */
 export const displayName = (part: Part): string => part.name ?? subscript(part.id);
+
+/**
+ * LaTeX symbol of each renamed part, by SPICE id, for the literal forms: `R_f`
+ * gives `R_{f}`, `R₂` gives `R_{2}`. Parts keeping their default name are left
+ * out (the engine writes `R_{1}` from the id). Equal names give equal symbols,
+ * which the engine merges into one quantity.
+ */
+export function symbolNames(drawing: Drawing): Record<string, string> {
+  const digits = (name: string) => name.replace(/[₀-₉]/g, (d) => String(SUBSCRIPT.indexOf(d)));
+  const named = drawing.parts.flatMap((p) =>
+    p.name === undefined ? [] : [[p.id, idToLatex(digits(p.name))] as const],
+  );
+  return Object.fromEntries(named);
+}
 
 /**
  * Drawing where part `id` shows `text`, cleaned by `cleanName`: blank text

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { displayName, nextId, rename, subscript } from "../../../docs/playground/edit/naming";
+import {
+  displayName,
+  nextId,
+  rename,
+  subscript,
+  symbolNames,
+} from "../../../docs/playground/edit/naming";
 import { emptyDrawing } from "../../../docs/playground/model";
 import type { Drawing, Part } from "../../../docs/playground/model";
 import { toNetlist } from "../../../docs/playground/netlist";
@@ -47,6 +53,22 @@ describe("displayName", () => {
   it("is the id with a subscript by default, the chosen name otherwise", () => {
     expect(displayName(part("C12", "capacitor", 0, "1u"))).toBe("C₁₂");
     expect(displayName({ ...part("C12", "capacitor", 0, "1u"), name: "Cin" })).toBe("Cin");
+  });
+});
+
+describe("symbolNames", () => {
+  it("gives the LaTeX of the renamed parts only, subscript digits included", () => {
+    const d: Drawing = {
+      ...emptyDrawing(),
+      parts: [
+        { ...part("R1", "resistor", 0, "1k"), name: "R_f" },
+        { ...part("R2", "resistor", 0, "1k"), name: "R₂" },
+        { ...part("R3", "resistor", 0, "1k"), name: "R" },
+        { ...part("C1", "capacitor", 0, "1u"), name: "R" },
+        part("C2", "capacitor", 0, "1u"),
+      ],
+    };
+    expect(symbolNames(d)).toEqual({ R1: "R_{f}", R2: "R_{2}", R3: "R", C1: "R" });
   });
 });
 

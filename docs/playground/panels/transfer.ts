@@ -4,11 +4,12 @@
  * with its Monte-Carlo envelope). Pure: everything comes from the circuit and
  * the panel context, and the panel is returned as HTML.
  */
-import type { ElecMap, OutputSpec, TransferOptions } from "../../../src";
+import type { CircuitSymbol, ElecMap, OutputSpec, TransferOptions } from "../../../src";
 import { bodeControls, bodePlot, metrics } from "../bode";
 import { esc, message, option } from "../format";
 import { PORT, portNodes } from "../ports";
 import { sourceIds, VOLTAGE } from "../state";
+import type { Strings } from "../i18n";
 import type { State } from "../state";
 import type { PanelContext } from "./context";
 import { monteCarloBode, monteCarloControls } from "./monte-carlo";
@@ -87,6 +88,19 @@ export function transferControls(c: ElecMap, ctx: PanelContext): string {
 </div>`;
 }
 
+/**
+ * Note listing the symbols merged from parts of one name whose values differ:
+ * the literal form takes them equal, at the first part's value.
+ */
+export function sharedNote(c: ElecMap, symbols: readonly CircuitSymbol[], t: Strings): string {
+  const value = (id: string) =>
+    (c.toJSON().components.find((x) => x.id === id) as { value?: number })?.value;
+  const differ = symbols.filter((s) => s.shared?.some((id) => value(id) !== value(s.id)));
+  if (differ.length === 0) return "";
+  const list = differ.map((s) => esc([s.id, ...(s.shared ?? [])].join(", "))).join(" ; ");
+  return `<p class="pg-note">${t.sharedName}: ${list}</p>`;
+}
+
 /** The whole Transfer tab for `c`. */
 export function transferPanel(c: ElecMap, ctx: PanelContext): string {
   const { state, t, figure } = ctx;
@@ -99,7 +113,9 @@ export function transferPanel(c: ElecMap, ctx: PanelContext): string {
     literalNote = `<p class="pg-note">${t.literalUnavailable}: V(${esc(node)})</p>`;
   } else if (state.literal) {
     try {
-      latex = `${name} = ${c.symbolicTransferFunction(spec).toLatex()}`;
+      const sym = c.symbolicTransferFunction({ ...spec, names: ctx.names ?? {} });
+      latex = `${name} = ${sym.toLatex()}`;
+      literalNote = sharedNote(c, sym.symbols, t);
     } catch (err) {
       literalNote = `<p class="pg-note">${t.literalUnavailable}: ${esc(message(err))}</p>`;
     }

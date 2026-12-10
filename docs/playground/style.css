@@ -862,6 +862,8 @@ body.pg-resizing {
   border-radius: 10px;
   background: var(--soft);
   overflow-x: auto;
+  /* A scroll box may shrink to nothing in the panel grid: keep the formula's height. */
+  min-height: min-content;
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 0.85rem;
 }
