@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   displayName,
+  displayNames,
   nextId,
   rename,
   subscript,
@@ -53,6 +54,21 @@ describe("displayName", () => {
   it("is the id with a subscript by default, the chosen name otherwise", () => {
     expect(displayName(part("C12", "capacitor", 0, "1u"))).toBe("C₁₂");
     expect(displayName({ ...part("C12", "capacitor", 0, "1u"), name: "Cin" })).toBe("Cin");
+  });
+});
+
+describe("displayNames", () => {
+  it("gives every part its display name by id, chosen or default", () => {
+    const d: Drawing = {
+      ...emptyDrawing(),
+      parts: [
+        { ...part("R1", "resistor", 0, "1k"), name: "R_f" },
+        { ...part("R2", "resistor", 0, "1k"), name: "R_f" },
+        part("C12", "capacitor", 0, "1u"),
+      ],
+    };
+    expect(displayNames(d)).toEqual({ R1: "R_f", R2: "R_f", C12: "C₁₂" });
+    expect(displayNames(emptyDrawing())).toEqual({});
   });
 });
 

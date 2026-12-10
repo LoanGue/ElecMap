@@ -7,6 +7,8 @@ import {
   message,
   option,
   parseNumber,
+  partName,
+  partOption,
   si,
   spice,
   texName,
@@ -59,6 +61,25 @@ describe("playground format helpers", () => {
       '<option value="a&quot;b" selected>&lt;L&gt;</option>',
     );
     expect(option("x", "X", "y")).toBe('<option value="x">X</option>');
+    expect(option("R1", "R<a>", "", 'R"1')).toBe(
+      '<option value="R1" title="R&quot;1">R&lt;a&gt;</option>',
+    );
+  });
+
+  it("partName shows the display name with the id as tooltip, else the id", () => {
+    const shown = { R1: "R<load>", C1: "C1" };
+    expect(partName("R1", shown)).toBe('<code title="R1">R&lt;load&gt;</code>');
+    expect(partName("C1", shown)).toBe("<code>C1</code>");
+    expect(partName("V1", shown)).toBe("<code>V1</code>");
+    expect(partName("R1")).toBe("<code>R1</code>");
+  });
+
+  it("partOption keeps the id as value and labels it with the display name", () => {
+    expect(partOption("R1", "R1", { R1: "Rf" })).toBe(
+      '<option value="R1" selected title="R1">Rf</option>',
+    );
+    expect(partOption("R1", "", {})).toBe('<option value="R1">R1</option>');
+    expect(partOption("R1", "")).toBe('<option value="R1">R1</option>');
   });
 
   it("texName escapes LaTeX specials", () => {

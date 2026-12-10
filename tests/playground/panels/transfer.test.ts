@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { ElecMap } from "../../../src";
 import type { PlotOptions } from "../../../docs/site/plot";
 import type { PanelContext } from "../../../docs/playground/panels/context";
-import { outputSpec, transferPanel, transferSpec } from "../../../docs/playground/panels/transfer";
+import {
+  outputSpec,
+  transferControls,
+  transferPanel,
+  transferSpec,
+} from "../../../docs/playground/panels/transfer";
 import { EXAMPLES } from "../../../docs/playground/examples";
 import { STRINGS } from "../../../docs/playground/i18n";
 import { defaultState } from "../../../docs/playground/state";
@@ -128,5 +133,27 @@ describe("playground transfer panel", () => {
     expect(html).toContain('data-bind="tolR"');
     expect(html).toContain("pg-mc-stats");
     expect(calls[0]?.panels[0]?.bands).toHaveLength(1);
+  });
+
+  it("labels the source and current options with the display names, values kept as ids", () => {
+    const ctx = (over: Partial<State>, shown?: Record<string, string>): PanelContext => ({
+      state: { ...base, ...over },
+      t,
+      selected: undefined,
+      ground: "0",
+      figure: () => "",
+      ...(shown ? { shown } : {}),
+    });
+    const shown = { V1: "Vin", R1: "Rload", C1: "C₁" };
+    const input = transferControls(new ElecMap(RC), ctx({ input: "V1" }, shown));
+    expect(input).toContain('<option value="V1" selected title="V1">Vin</option>');
+    const current = transferControls(
+      new ElecMap(RC),
+      ctx({ outKind: "current", outCurrent: "R1" }, shown),
+    );
+    expect(current).toContain('<option value="R1" selected title="R1">Rload</option>');
+    expect(current).toContain('<option value="C1" title="C1">C₁</option>');
+    const plain = transferControls(new ElecMap(RC), ctx({ outKind: "current", outCurrent: "R1" }));
+    expect(plain).toContain('<option value="R1" selected>R1</option>');
   });
 });
