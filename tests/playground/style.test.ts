@@ -73,7 +73,7 @@ describe("playground style sheet", () => {
       return own && !hidden;
     });
     expect(missing).toEqual([]);
-    expect(toggled()).toContain(".pg-schematic");
+    expect(toggled()).toContain(".pg-pane");
   });
 
   it("keeps the side panel open on narrow screens", () => {
