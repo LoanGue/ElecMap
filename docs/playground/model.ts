@@ -108,9 +108,12 @@ export function normalizeDrawing(raw: unknown): Drawing {
     wires: list(d.wires),
     grounds: list(d.grounds),
     labels: list(d.labels),
-    notes: list<Note>(d.notes).filter(
-      (t) => typeof t?.x === "number" && typeof t.y === "number" && cleanName(t.text) !== undefined,
-    ),
+    notes: list<Note>(d.notes)
+      .filter(
+        (t) =>
+          typeof t?.x === "number" && typeof t.y === "number" && cleanName(t.text) !== undefined,
+      )
+      .map(({ x, y, text }) => ({ x, y, text })),
     nodes: list(d.nodes),
     directives: typeof d.directives === "string" ? d.directives : "",
   };
