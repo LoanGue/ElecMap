@@ -18,7 +18,7 @@ import { STRINGS } from "./i18n";
 import { figure as plotFigure, onPlotLeave, onPlotMove, plotRegistry } from "./plots";
 import { highlights, probe } from "./probe";
 import type { ProbeKind } from "./probe";
-import { movesPort, openInput, withPort } from "./ports";
+import { movesPort, needsSource, openInput, withPort } from "./ports";
 import { defaultState, detectLang, fixSelections, sourceIds, toggle, VOLTAGE } from "./state";
 import type { State } from "./state";
 import { Viewport } from "./viewport";
@@ -433,7 +433,7 @@ function renderPanel(): void {
     return;
   }
   if (!circuit) return;
-  if (sourceIds(circuit).length === 0 && state.tab !== "impedance") {
+  if (sourceIds(circuit).length === 0 && needsSource(state.tab)) {
     panel.innerHTML = `<p class="pg-note">${t.sources}</p>`;
     highlight();
     return;
