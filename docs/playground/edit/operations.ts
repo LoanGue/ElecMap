@@ -112,10 +112,13 @@ export function remove(drawing: Drawing, selection: Selection | Selection[]): Dr
   const wires = new Set<number>();
   const grounds = new Set<number>();
   const labels = new Set<number>();
+  const notes = new Set<number>();
   for (const s of sel) {
     if (s.kind === "part") ids.add(s.id);
     else if (s.kind === "wire") wires.add(pickWire(drawing, s.at));
-    else (s.kind === "ground" ? grounds : labels).add(s.index);
+    else if (s.kind === "ground") grounds.add(s.index);
+    else if (s.kind === "label") labels.add(s.index);
+    else notes.add(s.index);
   }
   const next: Drawing = {
     ...drawing,
@@ -123,8 +126,9 @@ export function remove(drawing: Drawing, selection: Selection | Selection[]): Dr
     wires: drawing.wires.filter((_, i) => !wires.has(i)),
     grounds: drawing.grounds.filter((_, i) => !grounds.has(i)),
     labels: drawing.labels.filter((_, i) => !labels.has(i)),
+    notes: drawing.notes.filter((_, i) => !notes.has(i)),
   };
-  const changed = (["parts", "wires", "grounds", "labels"] as const).some(
+  const changed = (["parts", "wires", "grounds", "labels", "notes"] as const).some(
     (k) => next[k].length !== drawing[k].length,
   );
   if (!changed) return drawing;
@@ -172,4 +176,18 @@ export const clear = (): Drawing => emptyDrawing();
 /** The drawing with these extra netlist lines (`.model`, `.param`…). */
 export function setDirectives(drawing: Drawing, text: string): Drawing {
   return text === drawing.directives ? drawing : { ...drawing, directives: text };
+}
+
+/** The drawing with a note at `at`; blank text leaves it unchanged. */
+export function addNote(drawing: Drawing, at: Pt, text: string): Drawing {
+  if (text.trim() === "") return drawing;
+  return { ...drawing, notes: [...drawing.notes, { x: at.x, y: at.y, text }] };
+}
+
+/** Updates note `index`; blank text removes it, unknown or unchanged returns `drawing`. */
+export function setNote(drawing: Drawing, index: number, text: string): Drawing {
+  const old = drawing.notes[index];
+  if (!old || text === old.text) return drawing;
+  if (text.trim() === "") return { ...drawing, notes: drawing.notes.filter((_, i) => i !== index) };
+  return { ...drawing, notes: drawing.notes.map((t, i) => (i === index ? { ...t, text } : t)) };
 }

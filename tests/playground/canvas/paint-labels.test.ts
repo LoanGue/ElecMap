@@ -108,4 +108,18 @@ describe("canvas labels and text", () => {
     delete bare.text;
     expect(run(texts, bare).calls).toEqual([]);
   });
+
+  it("writes notes in fg with no tag box", () => {
+    const base = input();
+    const d = { ...emptyDrawing(), notes: [{ x: 2, y: 3, text: "Stage 1" }] };
+    base.text = sceneText(d, base.scene, {
+      labelOf: () => ({ name: "", value: "" }),
+      measure: (s) => s.length * 7,
+    });
+    const ctx = run(texts, base);
+    expect(ctx.named("roundRect")).toEqual([]);
+    expect(ctx.named("fillText").map((c) => [c.args[0], c.fill, c.align])).toEqual([
+      ["Stage 1", "fg", "start"],
+    ]);
+  });
 });

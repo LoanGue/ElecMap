@@ -27,6 +27,7 @@ export type Moving =
   | { kind: "part"; id: string; to: Pt; dir?: Orientation }
   | { kind: "ground"; index: number; to: Pt }
   | { kind: "label"; index: number; to: Pt }
+  | { kind: "note"; index: number; to: Pt }
   /** Free wire ends, each from → to (a dragged wire moves both of its ends). */
   | { kind: "ends"; moves: Move[] };
 
@@ -65,6 +66,13 @@ function place(d: Drawing, m: Moving): { next: Drawing; moves: Move[] } | undefi
     return { next: { ...d, parts: d.parts.map((r) => (r === p ? q : r)) }, moves };
   }
   if (m.kind === "ends") return { next: d, moves: m.moves };
+  if (m.kind === "note") {
+    const old = d.notes[m.index];
+    if (!old) return undefined;
+    if (old.x === m.to.x && old.y === m.to.y) return { next: d, moves: [] };
+    const notes = d.notes.map((t, i) => (i === m.index ? { ...t, x: m.to.x, y: m.to.y } : t));
+    return { next: { ...d, notes }, moves: [] };
+  }
   const list = m.kind === "ground" ? d.grounds : d.labels;
   const old = list[m.index];
   if (!old) return undefined;

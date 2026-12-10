@@ -5,6 +5,7 @@ import { connect } from "../../../docs/playground/netlist";
 import {
   addGround,
   addLabel,
+  addNote,
   clear,
   freeLabel,
   ghost,
@@ -13,6 +14,7 @@ import {
   renameLabel,
   rotate,
   setDirectives,
+  setNote,
 } from "../../../docs/playground/edit/operations";
 
 const drawing = (over: Partial<Drawing> = {}): Drawing => ({ ...emptyDrawing(), ...over });
@@ -198,5 +200,18 @@ describe("grounds, labels, clear and directives", () => {
     const d = setDirectives(emptyDrawing(), ".param R=1k");
     expect(d.directives).toBe(".param R=1k");
     expect(setDirectives(d, ".param R=1k")).toBe(d);
+  });
+
+  it("adds, updates and removes notes, dropping blank text", () => {
+    const d0 = emptyDrawing();
+    expect(addNote(d0, { x: 2, y: 3 }, "   ")).toBe(d0);
+    const d1 = addNote(d0, { x: 2, y: 3 }, "Input stage");
+    expect(d1.notes).toEqual([{ x: 2, y: 3, text: "Input stage" }]);
+    expect(setNote(d1, 0, "Input stage")).toBe(d1);
+    expect(setNote(d1, 5, "x")).toBe(d1);
+    const d2 = setNote(d1, 0, "Line 1\nLine 2");
+    expect(d2.notes).toEqual([{ x: 2, y: 3, text: "Line 1\nLine 2" }]);
+    expect(setNote(d2, 0, " \n ").notes).toEqual([]);
+    expect(remove(d2, { kind: "note", index: 0 }).notes).toEqual([]);
   });
 });

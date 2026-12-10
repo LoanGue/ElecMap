@@ -170,6 +170,11 @@ describe("canvas scene", () => {
     expect(of({ kind: "label", index: 4 })).toEqual([]);
   });
 
+  it("leaves a note's outline to scene-text, even when a label shares its index", () => {
+    const s = scene(small(), opts({ selection: { kind: "note", index: 0 } }));
+    expect(s.outlines).toEqual([]);
+  });
+
   it("outlines an op-amp and a transistor around their pins and bodies", () => {
     const X1: Part = { id: "X1", kind: "opamp", x: 10, y: 10, dir: "right", value: "" };
     const Q1: Part = { id: "Q1", kind: "npn", x: 10, y: 10, dir: "right", value: "NPN" };

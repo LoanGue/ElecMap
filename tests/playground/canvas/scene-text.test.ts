@@ -4,8 +4,11 @@ import type { SceneOptions } from "../../../docs/playground/canvas/scene";
 import {
   LABEL_FONT,
   NAME_FONT,
+  NOTE,
+  noteOutline,
   sceneText,
   VALUE_FONT,
+  wrapText,
 } from "../../../docs/playground/canvas/scene-text";
 import type { TextFont, TextOptions } from "../../../docs/playground/canvas/scene-text";
 import { SpriteCache } from "../../../docs/playground/canvas/sprites";
@@ -142,5 +145,32 @@ describe("canvas scene text", () => {
       ["1k", true],
       ["out", true],
     ]);
+  });
+
+  it("wraps notes on manual newlines and max width, sharing the block box", () => {
+    expect(wrapText("a b c\nd", 21, (s) => s.length * 7)).toEqual(["a b", "c", "d"]);
+    expect(wrapText("abcdef", 21, (s) => s.length * 7)).toEqual(["abc", "def"]);
+    const d: Drawing = { ...emptyDrawing(), notes: [{ x: 2, y: 3, text: "Line 1\nLine two" }] };
+    const items = texts(d);
+    expect(items.map((i) => [i.owner, i.text, i.x, i.y, i.font])).toEqual([
+      [{ kind: "note", index: 0 }, "Line 1", 40, 60 + NOTE.font.size, NOTE.font],
+      [{ kind: "note", index: 0 }, "Line two", 40, 60 + NOTE.font.size + NOTE.line, NOTE.font],
+    ]);
+    expect(items[0]?.box).toEqual({
+      x: 40 - NOTE.pad,
+      y: 60 - NOTE.pad,
+      width: 56 + 2 * NOTE.pad,
+      height: 2 * NOTE.line + 2 * NOTE.pad,
+    });
+    expect(items[1]?.box).toEqual(items[0]?.box);
+  });
+
+  it("outlines the selected note by its text box, nothing for other selections", () => {
+    const d: Drawing = { ...emptyDrawing(), notes: [{ x: 2, y: 3, text: "Line 1\nLine two" }] };
+    const box = texts(d)[0]?.box;
+    expect(noteOutline(d, { kind: "note", index: 0 }, plain)).toEqual([{ kind: "rect", ...box }]);
+    expect(noteOutline(d, { kind: "note", index: 1 }, plain)).toEqual([]);
+    expect(noteOutline(d, { kind: "ground", index: 0 }, plain)).toEqual([]);
+    expect(noteOutline(d, undefined, plain)).toEqual([]);
   });
 });

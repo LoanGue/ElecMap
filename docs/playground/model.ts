@@ -45,11 +45,18 @@ export interface NetLabel extends Pt {
   name: string;
 }
 
+/** A note: plain multi-line text at a grid point, ignored by connectivity and netlist export. */
+export interface Note extends Pt {
+  text: string;
+}
+
 export interface Drawing {
   parts: Part[];
   wires: Wire[];
   grounds: Pt[];
   labels: NetLabel[];
+  /** Notes on the drawing. Stored and shared with it: the field name is part of the format. */
+  notes: Note[];
   /** Junctions the user placed: anchors kept by simplify and re-routing. */
   nodes: Pt[];
   /** Extra netlist lines: `.model`, `.param`, `K…`. */
@@ -61,6 +68,7 @@ export const emptyDrawing = (): Drawing => ({
   wires: [],
   grounds: [],
   labels: [],
+  notes: [],
   nodes: [],
   directives: "",
 });
@@ -71,7 +79,8 @@ export type Selection =
   | { kind: "part"; id: string }
   | { kind: "wire"; at: Pt }
   | { kind: "ground"; index: number }
-  | { kind: "label"; index: number };
+  | { kind: "label"; index: number }
+  | { kind: "note"; index: number };
 
 const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
@@ -99,6 +108,12 @@ export function normalizeDrawing(raw: unknown): Drawing {
     wires: list(d.wires),
     grounds: list(d.grounds),
     labels: list(d.labels),
+    notes: list<Note>(d.notes)
+      .filter(
+        (t) =>
+          typeof t?.x === "number" && typeof t.y === "number" && cleanName(t.text) !== undefined,
+      )
+      .map(({ x, y, text }) => ({ x, y, text })),
     nodes: list(d.nodes),
     directives: typeof d.directives === "string" ? d.directives : "",
   };
