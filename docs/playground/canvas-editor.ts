@@ -103,6 +103,14 @@ export class CanvasEditor {
     this.hosted.zoom.fit();
   }
 
+  /** A drawing from the page (re-imported netlist): one undo step, not reported back. */
+  commit(d: Drawing): void {
+    this.field?.ui.close(false);
+    this.notified = d;
+    this.hosted.ctrl.commit(d);
+    if (!this.hosted.zoom.manual) this.hosted.zoom.fit();
+  }
+
   setCircuit(circuit: ElecMap | undefined): void {
     this.info = new Map((circuit?.components() ?? []).map((c) => [c.id, c]));
     this.render();

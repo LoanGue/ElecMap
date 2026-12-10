@@ -69,7 +69,7 @@ export function sharedDrawing(
 }
 
 /** Deep equality of plain JSON data, key order ignored. */
-function sameJson(a: unknown, b: unknown): boolean {
+export function sameJson(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (!isObject(a) || !isObject(b) || Array.isArray(a) !== Array.isArray(b)) return false;
   const keys = Object.keys(a).filter((k) => a[k] !== undefined);
