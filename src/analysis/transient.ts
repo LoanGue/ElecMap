@@ -178,7 +178,8 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
 
   // Initial state.
   const hasIc = system.circuit.components.some(
-    (c) => (c.type === "capacitor" || c.type === "inductor") && c.ic !== undefined,
+    (c) =>
+      (c.type === "capacitor" || c.type === "inductor" || c.type === "opamp") && c.ic !== undefined,
   );
   const initial =
     options.initial === undefined || options.initial === "auto"

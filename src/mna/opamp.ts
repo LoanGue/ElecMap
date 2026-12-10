@@ -45,6 +45,16 @@ export function limiterInverse(r: number): { z: number; dz: number } {
 const at = (ctx: LoadContext, i: number): number => (i < 0 ? 0 : (ctx.x[i] as number));
 
 /**
+ * Solves left (this one included) that hold the output at `IC`: the initial
+ * state of a transient and its first step, so that the capacitors charge
+ * through the held output and the circuit leaves an unstable equilibrium.
+ */
+function kick(c: OpAmp, ctx: LoadContext, left: number): number {
+  if (c.ic !== undefined && ctx.transient && ctx.time === 0) return 2;
+  return Math.max(0, left - 1);
+}
+
+/**
  * Op-amp model. Output branch current I flows from `out` into the op-amp.
  *
  * Without rails (linear):
@@ -92,6 +102,13 @@ export const opampModel: ComponentModel<OpAmp> = {
     const row = ctx.branch(c.id) + 1;
     const s = ctx.state;
     let y = at(ctx, row);
+    if (s && ctx.first) s["kick"] = kick(c, ctx, s["kick"] ?? 0);
+    if (s?.["kick"]) {
+      // Output held at its initial value while the state charges.
+      ctx.addJ(row, row, 1);
+      ctx.addB(row, c.ic as number);
+      return;
+    }
     if (s && ctx.first) {
       // Hold the stage output, to see the inputs it gives.
       ctx.addJ(row, row, 1);

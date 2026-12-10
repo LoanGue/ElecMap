@@ -208,6 +208,11 @@ export interface OpAmpJSON extends ComponentBase {
   vpos?: number;
   /** Negative output rail (V). */
   vneg?: number;
+  /**
+   * Output at the start of a transient (V), with rails only. It moves the
+   * circuit off an unstable equilibrium, so that an oscillator starts.
+   */
+  ic?: number;
 }
 
 /** Magnetic coupling between two inductors (SPICE `K`), `0 < k ≤ 1`. */
