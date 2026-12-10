@@ -122,4 +122,30 @@ describe("playground re-routing", () => {
     expect(ends).toContain("1,0");
     expect(ends).toContain("4,3");
   });
+
+  it("routes around a part body no straight, L or Z wire avoids", () => {
+    const blocked = new Set<string>();
+    for (let y = -6; y <= 6; y++) blocked.add(`5,${y}`);
+    const out = reroute(
+      [{ x1: 0, y1: 0, x2: 10, y2: 0 }],
+      [
+        [
+          { x: 0, y: 0 },
+          { x: 0, y: 1 },
+        ],
+      ],
+      {
+        anchors: [{ x: 10, y: 0 }],
+        blocked,
+      },
+    );
+    const cells = out.flatMap((w) => {
+      const pts: string[] = [];
+      for (let x = Math.min(w.x1, w.x2); x <= Math.max(w.x1, w.x2); x++)
+        for (let y = Math.min(w.y1, w.y2); y <= Math.max(w.y1, w.y2); y++) pts.push(`${x},${y}`);
+      return pts;
+    });
+    expect(cells.some((k) => blocked.has(k))).toBe(false);
+    expect(cells).toEqual(expect.arrayContaining(["0,1", "10,0"]));
+  });
 });
