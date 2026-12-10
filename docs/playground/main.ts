@@ -9,9 +9,12 @@ import { dcPanel } from "./panels/dc";
 import { impedancePanel } from "./panels/impedance";
 import { transferPanel } from "./panels/transfer";
 import { transientPanel } from "./panels/transient";
-import { emptyDrawing, fromCircuit } from "./editor";
-import type { Drawing } from "./editor";
-import { symbolNames } from "./edit/naming";
+import { emptyDrawing } from "./model";
+import type { Drawing } from "./model";
+import { displayNames, symbolNames } from "./edit/naming";
+import { importNetlist } from "./netlist-import";
+import { createNetlistSync } from "./netlist-sync";
+import { sameJson, sharedDrawing, startSource } from "./start-source";
 import { EXAMPLES } from "./examples";
 import { esc, message, spice } from "./format";
 import type { Tab } from "./examples";
@@ -23,9 +26,7 @@ import { movesPort, needsSource, openInput, withPort } from "./ports";
 import { defaultState, detectLang, fixSelections, sourceIds, toggle, VOLTAGE } from "./state";
 import type { State } from "./state";
 import { Viewport } from "./viewport";
-import { createDrawEditor } from "./draw-editor";
-import type { DrawEditor } from "./draw-editor";
-import type { ZoomView } from "./canvas-editor";
+import { CanvasEditor } from "./canvas-editor";
 import "./style.css";
 import type { Lang, Strings } from "./i18n";
 
@@ -43,14 +44,12 @@ let ground = "0";
 /** Node driven by the implicit input source (see ports.ts), if any. */
 let port: string | undefined;
 let selected: string | undefined;
-/** Block editor, and the netlist it last generated (the drawing is up to date when they match). */
-let blocks: DrawEditor | undefined;
-let drawnNetlist: string | undefined;
+/** The canvas editor, built once the page shell exists. */
+let blocks: CanvasEditor | undefined;
 /** What the side panel shows: the netlist, or the analysis of `state.tab`. */
 let view: "netlist" | "analysis" = "netlist";
-/** Zoom and pan of the schematic and of the drawing. */
+/** Zoom and pan of the SVG schematic, kept hidden until its removal. */
 let schematicView: Viewport | undefined;
-let editorView: ZoomView | undefined;
 
 // --------------------------------------------------------------- helpers
 
@@ -138,7 +137,6 @@ function shell(): void {
 <main class="pg-main">
   <section class="pg-stage" aria-label="${t.schematic}">
     <div class="pg-bar">
-      ${modeSwitch()}
       <select id="pg-example" aria-label="${t.examples}">
         <option value="">${t.examples}…</option>
         ${EXAMPLES.map((e) => `<option value="${e.id}">${esc(e.name[lang])}</option>`).join("")}
@@ -168,11 +166,11 @@ function shell(): void {
         </div>
       </details>
     </div>
-    <div id="pg-schematic" class="pg-schematic pg-canvas"></div>
-    <div id="pg-editor" class="ed" hidden></div>
+    <div id="pg-schematic" class="pg-schematic pg-canvas" hidden></div>
+    <div id="pg-editor" class="ed"></div>
     <div class="pg-foot">
       <div id="pg-status"></div>
-      <p class="pg-hint" id="pg-stage-hint">${t.schematicHint}</p>
+      <p class="pg-hint">${t.zoomHint}</p>
       <div class="pg-zoom" role="group" aria-label="Zoom">
         <button data-zoom="out" title="${t.zoomOut}" aria-label="${t.zoomOut}">−</button>
         <button data-zoom="fit" class="pg-zoom-level" title="${t.zoomFitHint}">100 %</button>
@@ -197,11 +195,7 @@ function shell(): void {
     </div>
     <div id="pg-netlist-pane" class="pg-pane">
       <textarea id="pg-netlist" spellcheck="false" autocomplete="off" aria-label="${t.netlist}"></textarea>
-      <p class="pg-hint" id="pg-netlist-hint">${t.netlistHint}</p>
-      <details class="pg-directives" id="pg-directives-box" hidden>
-        <summary>${t.editor.directives}</summary>
-        <textarea id="pg-directives" spellcheck="false" autocomplete="off" aria-label="${t.editor.directives}"></textarea>
-      </details>
+      <p class="pg-hint">${t.netlistHint}</p>
     </div>
     <div id="pg-panel" class="pg-panel pg-pane" hidden></div>
   </aside>
@@ -215,12 +209,6 @@ function shell(): void {
 </main>
 <div id="pg-toast" class="pg-toast" hidden></div>`;
   applyTheme();
-}
-
-function modeSwitch(): string {
-  return `<div class="pg-seg pg-mode" role="group" aria-label="${t.editor.text} / ${t.editor.draw}">
-    <button data-mode="text">${t.editor.text}</button><button data-mode="draw">${t.editor.draw}</button>
-  </div>`;
 }
 
 // -------------------------------------------------------------- compiling
@@ -248,10 +236,21 @@ function compile(): void {
     port = undefined;
     status.innerHTML = errorBox(err);
   }
-  if (circuit) selected = fixSelections(state, circuit, ground, selected, state.mode === "draw");
+  const lost = sync.problem();
+  if (lost && "unfaithful" in lost) {
+    const note = t.editor.unfaithful(lost.unfaithful.join(", "));
+    status.insertAdjacentHTML("beforeend", `<p class="pg-warn">${esc(note)}</p>`);
+  }
+  $("#pg-editor").classList.toggle("pg-stale", lost !== undefined);
+  if (circuit) selected = fixSelections(state, circuit, ground, selected, drawnText());
   drawSchematic();
-  if (state.mode === "draw") blocks?.setCircuit(circuit);
+  blocks?.setCircuit(circuit);
   renderPanel();
+}
+
+/** Whether the analysed text is the drawing's own netlist. */
+function drawnText(): boolean {
+  return blocks !== undefined && blocks.netlist() === state.netlist;
 }
 
 // -------------------------------------------------------------- schematic
@@ -295,47 +294,28 @@ function sizeSchematic(scale: number): void {
   zoomLabel();
 }
 
-/** The zoom of the visible drawing, on the zoom button. */
+// ----------------------------------------------------------------- canvas
+
+/** The zoom of the drawing, on the zoom button. */
 function zoomLabel(): void {
-  const v = activeView();
   const el = document.querySelector(".pg-zoom-level");
-  if (el && v) el.textContent = `${Math.round(v.scale * 100)} %`;
-}
-
-function activeView(): ZoomView | undefined {
-  return state.mode === "draw" ? editorView : schematicView;
-}
-
-/** Fits the visible drawing to the stage. */
-function fitView(): void {
-  if (state.mode === "draw") {
-    if (blocks && editorView) {
-      const e = blocks.extent();
-      editorView.fit(e.width, e.height, 1);
-    }
-  } else if (schematicView) {
-    const size = schematicSize();
-    schematicView.fit(size.width, size.height);
-  }
-  zoomLabel();
+  if (el && blocks) el.textContent = `${Math.round(blocks.zoom.scale * 100)} %`;
 }
 
 function zoom(action: string): void {
-  const v = activeView();
+  const v = blocks?.zoom;
   if (!v) return;
   if (action === "in") v.zoomIn();
   else if (action === "out") v.zoomOut();
-  else fitView();
+  else v.fit();
   zoomLabel();
 }
 
-/** Marks the probed nodes and the selected component on the schematic and the drawing. */
+/** Repaints the probed nodes and the selected component on the canvas. */
 function highlight(): void {
   const svg = document.querySelector("#pg-schematic svg");
   if (svg) decorate(svg);
-  const drawn = document.querySelector("#pg-editor .ed-canvas svg");
-  if (drawn) decorate(drawn);
-  blocks?.highlighted?.();
+  blocks?.render();
 }
 
 /**
@@ -473,9 +453,9 @@ function figure(options: PlotOptions, units: [string, number][]): string {
 
 /** What the analysis panels read from the page, built on each render. */
 function panelContext(): PanelContext {
-  const drawn = state.mode === "draw";
-  const names = drawn && blocks ? { names: symbolNames(blocks.drawing) } : {};
-  return { state, t, selected, ground, figure, port, drawn, ...names };
+  const drawing = blocks?.drawing ?? emptyDrawing();
+  const names = { names: symbolNames(drawing), shown: displayNames(drawing) };
+  return { state, t, selected, ground, figure, port, drawn: drawnText(), ...names };
 }
 
 // ------------------------------------------------------------------ share
@@ -511,7 +491,8 @@ const SHARED: (keyof State)[] = [
 
 function shareUrl(): string {
   const hash = new URLSearchParams({ c: encode(state.netlist) });
-  if (state.mode === "draw" && blocks) hash.set("d", encode(JSON.stringify(blocks.drawing)));
+  const drawing = blocks && sharedDrawing(blocks.drawing, importedDrawing());
+  if (drawing) hash.set("d", encode(JSON.stringify(drawing)));
   for (const key of SHARED) {
     const v = state[key];
     if (typeof v === "string" && v !== "") hash.set(key, v);
@@ -521,6 +502,15 @@ function shareUrl(): string {
   if (state.currents.length > 0) hash.set("currents", state.currents.join(","));
   return `${location.origin}${location.pathname}${location.search}#${hash.toString()}`;
 }
+
+/** What the link's `c` alone rebuilds: the import of the text over an empty page. */
+function importedDrawing(): Drawing | undefined {
+  const imported = importNetlist(state.netlist, emptyDrawing());
+  return imported.ok ? imported.drawing : undefined;
+}
+
+/** The link's decoded `d`, `null` without one; `undefined` when there is no link. */
+let hashDrawing: string | null | undefined;
 
 function readHash(): boolean {
   if (!location.hash) return false;
@@ -540,15 +530,11 @@ function readHash(): boolean {
   state.traces = hash.get("traces")?.split(",").filter(Boolean) ?? [];
   state.currents = hash.get("currents")?.split(",").filter(Boolean) ?? [];
   const d = hash.get("d");
-  pendingDrawing = undefined;
-  if (d) {
-    try {
-      pendingDrawing = JSON.parse(decode(d)) as Drawing;
-      state.mode = "draw";
-    } catch {
-      /* ignore a broken drawing */
-    }
-  } else state.mode = "text";
+  try {
+    hashDrawing = d ? decode(d) : null;
+  } catch {
+    hashDrawing = null;
+  }
   return true;
 }
 
@@ -559,15 +545,12 @@ function toast(text: string): void {
   setTimeout(() => (el.hidden = true), 1800);
 }
 
-/** Drawing read from a link or the storage, loaded once the editor exists. */
-let pendingDrawing: Drawing | undefined;
-
 function save(): void {
   try {
     localStorage.setItem("elecmap-playground", state.netlist);
     localStorage.setItem(
       "elecmap-playground-drawing",
-      JSON.stringify({ mode: state.mode, drawing: blocks?.drawing }),
+      JSON.stringify({ mode: "draw", drawing: blocks?.drawing }),
     );
   } catch {
     /* storage blocked */
@@ -701,7 +684,7 @@ function splitter(): void {
     savePanel();
   });
 
-  // Plots follow the width of the panel; drawings stay fitted until zoomed.
+  // Plots follow the width of the panel.
   let width = $("#pg-panel").clientWidth;
   let timer: ReturnType<typeof setTimeout> | undefined;
   new ResizeObserver(() => {
@@ -713,15 +696,6 @@ function splitter(): void {
       if (view === "analysis" && document.querySelector("#pg-panel .pg-plot")) renderPanel();
     }, 150);
   }).observe($("#pg-side"));
-  let fitTimer: ReturnType<typeof setTimeout> | undefined;
-  new ResizeObserver(() => {
-    clearTimeout(fitTimer);
-    fitTimer = setTimeout(() => {
-      const v = activeView();
-      if (v && !v.manual) fitView();
-      else if (state.mode === "draw") blocks?.render();
-    }, 100);
-  }).observe($(".pg-stage"));
 }
 
 // ------------------------------------------------------------------ events
@@ -746,23 +720,35 @@ function loadExample(id: string): void {
   state.literal = true;
   selected = undefined;
   $<HTMLTextAreaElement>("#pg-netlist").value = state.netlist;
-  if (schematicView) schematicView.manual = false;
-  if (editorView) editorView.manual = false;
   view = "analysis";
   setCollapsed(false);
   renderTabs();
-  if (state.mode === "draw") setMode("draw", true);
-  else compile();
+  analyse(state.netlist, true);
+}
+
+// ---------------------------------------------------------------- netlist
+
+const sync = createNetlistSync({
+  drawing: () => blocks?.drawing ?? emptyDrawing(),
+  show: (d, fresh) => {
+    if (fresh) blocks?.load(d);
+    else blocks?.commit(d);
+  },
+});
+
+/** Imports `text` onto the canvas (over an empty page when `fresh`) and analyses it. */
+function analyse(text: string, fresh = false): void {
+  state.netlist = text;
+  sync.importText(text, fresh);
+  compile();
   save();
 }
 
-// ------------------------------------------------------------------ modes
-
 let drawTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** Netlist generated by the drawing. */
+/** The canvas changed the drawing: its netlist becomes the text. */
 function drawingChanged(netlist: string): void {
-  drawnNetlist = netlist;
+  sync.follow(netlist);
   state.netlist = netlist;
   $<HTMLTextAreaElement>("#pg-netlist").value = netlist;
   clearTimeout(drawTimer);
@@ -772,52 +758,13 @@ function drawingChanged(netlist: string): void {
   }, 120);
 }
 
-/**
- * Switches between the text and the drawing. Entering the drawing redraws the
- * netlist with the automatic layout when it changed since the last drawing.
- */
-function setMode(mode: State["mode"], redraw = false): void {
-  if (mode === "draw" && blocks && (redraw || drawnNetlist !== state.netlist)) {
-    const hasElements = state.netlist
-      .split(/\r?\n/)
-      .some((l) => l.trim() !== "" && !/^[*.;]/.test(l.trim()));
-    let drawing: Drawing;
-    try {
-      drawing = hasElements ? fromCircuit(new ElecMap(state.netlist)) : emptyDrawing();
-    } catch {
-      toast(t.editor.importFailed);
-      return;
-    }
-    state.mode = mode;
-    applyMode();
-    blocks.load(drawing);
-    $<HTMLTextAreaElement>("#pg-directives").value = drawing.directives;
-    drawingChanged(blocks.netlist());
-    return;
-  }
-  state.mode = mode;
-  applyMode();
-  if (mode === "draw") blocks?.setCircuit(circuit);
-  save();
-}
-
-function applyMode(): void {
-  const draw = state.mode === "draw";
-  $("#pg-editor").hidden = !draw;
-  $("#pg-schematic").hidden = draw;
-  $("#pg-directives-box").hidden = !draw;
-  $("#pg-stage-hint").textContent = draw ? t.zoomHint : `${t.schematicHint} ${t.zoomHint}`;
-  $("#pg-netlist-hint").textContent = draw ? t.editor.generated : t.netlistHint;
-  $<HTMLTextAreaElement>("#pg-netlist").readOnly = draw;
-  document.querySelector(".pg-main")?.classList.toggle("pg-drawing", draw);
-  if (draw && editorView && !editorView.manual) fitView();
-  zoomLabel();
-  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) {
-    b.classList.toggle("on", b.dataset["mode"] === state.mode);
-    b.setAttribute("aria-pressed", String(b.dataset["mode"] === state.mode));
-  }
-  // Boxes of a view that was hidden could not be measured.
-  highlight();
+/** The field lost focus: it shows the drawing's netlist when nothing typed is lost. */
+function settle(editor: HTMLTextAreaElement): void {
+  if (!blocks) return;
+  const text = sync.settled(editor.value, blocks.netlist());
+  if (text === editor.value) return;
+  editor.value = text;
+  drawingChanged(text);
 }
 
 function wire(): void {
@@ -825,19 +772,19 @@ function wire(): void {
   editor.value = state.netlist;
   let timer: ReturnType<typeof setTimeout> | undefined;
   editor.addEventListener("input", () => {
-    state.netlist = editor.value;
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      // A new circuit gets a new default duration.
-      compile();
-      save();
-    }, 350);
+    timer = setTimeout(() => analyse(editor.value), 350);
+  });
+  editor.addEventListener("blur", () => {
+    clearTimeout(timer);
+    if (editor.value !== state.netlist) analyse(editor.value);
+    settle(editor);
   });
   editor.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       clearTimeout(timer);
-      compile();
+      analyse(editor.value);
     } else if (e.key === "Tab" && !e.shiftKey) {
       e.preventDefault();
       editor.setRangeText("  ", editor.selectionStart, editor.selectionEnd, "end");
@@ -920,20 +867,14 @@ function wire(): void {
   });
   splitter();
   $("#pg-schematic").addEventListener("click", onSchematicClick);
-  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) {
-    b.addEventListener("click", () => setMode(b.dataset["mode"] as State["mode"]));
-  }
-  ({ editor: blocks, zoom: editorView } = createDrawEditor($("#pg-editor"), {
+  blocks = new CanvasEditor($("#pg-editor"), {
     t,
     style: () => state.style,
     changed: drawingChanged,
     probe: onProbe,
-    decorate,
     highlight: () => highlights(state, selected),
     zoomed: zoomLabel,
-  }));
-  const directives = $<HTMLTextAreaElement>("#pg-directives");
-  directives.addEventListener("change", () => blocks?.setDirectives(directives.value));
+  });
 
   const panel = $("#pg-panel");
   panel.addEventListener("change", (e) => {
@@ -982,9 +923,8 @@ function wire(): void {
   panel.addEventListener("mouseleave", onPlotLeave, true);
   window.addEventListener("hashchange", () => {
     if (readHash()) {
-      editor.value = state.netlist;
       renderTabs();
-      startMode();
+      start();
     }
   });
   window.addEventListener("storage", (e) => {
@@ -994,23 +934,22 @@ function wire(): void {
 
 // ------------------------------------------------------------------ start
 
-/** Shows the drawing read from a link or the storage, or the text. */
-function startMode(): void {
-  const drawing = pendingDrawing;
-  pendingDrawing = undefined;
-  const draw = blocks;
-  if (state.mode === "draw" && drawing && draw) {
-    draw.load({ ...emptyDrawing(), ...drawing });
-    $<HTMLTextAreaElement>("#pg-directives").value = draw.drawing.directives;
-    drawnNetlist = draw.netlist();
-    // The drawing is the source: its netlist replaces the text.
-    state.netlist = drawnNetlist;
-    $<HTMLTextAreaElement>("#pg-netlist").value = drawnNetlist;
-    applyMode();
-  } else if (state.mode === "draw") {
-    setMode("draw", true);
+/** Shows the drawing of a link or the storage, or the import of the netlist text. */
+function start(): void {
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem("elecmap-playground-drawing");
+  } catch {
+    /* storage blocked */
+  }
+  $<HTMLTextAreaElement>("#pg-netlist").value = state.netlist;
+  const source = startSource(hashDrawing === undefined ? { stored } : { hashDrawing, stored });
+  if (source.from === "netlist") {
+    analyse(state.netlist, true);
     return;
-  } else applyMode();
+  }
+  if (blocks && !sameJson(source.drawing, blocks.drawing)) blocks.load(source.drawing);
+  sync.resume(state.netlist);
   compile();
 }
 
@@ -1026,18 +965,10 @@ else {
       state.traces = [];
       state.tStop = "";
     }
-    const drawn = JSON.parse(localStorage.getItem("elecmap-playground-drawing") ?? "null") as {
-      mode?: State["mode"];
-      drawing?: Drawing;
-    } | null;
-    if (drawn?.mode === "draw" && drawn.drawing) {
-      state.mode = "draw";
-      pendingDrawing = drawn.drawing;
-    }
   } catch {
     /* storage blocked */
   }
 }
 wire();
 renderTabs();
-startMode();
+start();

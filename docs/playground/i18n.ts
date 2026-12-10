@@ -185,6 +185,8 @@ const en = {
     directives: "Directives (.model, .param, coupling K…)",
     generated: "Netlist generated from the drawing: switch to Text to edit it by hand.",
     importFailed: "The netlist does not compile, so it cannot be drawn. Fix it in Text mode first.",
+    unfaithful: (parts: string) =>
+      `The drawing cannot show ${parts}: the analyses run on the netlist text.`,
     parts: {
       resistor: "Resistor",
       capacitor: "Capacitor",
@@ -412,6 +414,8 @@ const fr: Strings = {
       "Netlist générée à partir du dessin : passez en mode Texte pour la modifier à la main.",
     importFailed:
       "La netlist ne compile pas, elle ne peut donc pas être dessinée. Corrigez-la d'abord en mode Texte.",
+    unfaithful: (parts: string) =>
+      `Le dessin ne peut pas représenter ${parts} : les analyses portent sur le texte de la netlist.`,
     parts: {
       resistor: "Résistance",
       capacitor: "Condensateur",
