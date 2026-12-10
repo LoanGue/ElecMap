@@ -1,12 +1,15 @@
 /**
  * Canvas editor of the playground, behind `?editor=canvas`: the same toolbar
  * and the same surface for the page as the SVG editor (editor.ts), drawn on a
- * `<canvas>` through the controller (canvas/controller.ts). In-place editing
- * of names and values comes next; for now a probe effect is the only one
- * carried out.
+ * `<canvas>` through the controller (canvas/controller.ts). Names, values,
+ * labels and notes are edited in place, in a field over their text.
  */
 import type { ComponentJSON, ElecMap } from "../../src";
 import { createHostedController } from "./canvas/hosted";
+import { applyField, fieldPlace, fieldText } from "./canvas/in-place";
+import type { FieldTarget } from "./canvas/in-place";
+import { openField } from "./canvas/text-field";
+import type { TextField } from "./canvas/text-field";
 import type { Hosted } from "./canvas/hosted";
 import type { Highlights } from "./probe";
 import type { Strings } from "./i18n";
@@ -62,6 +65,7 @@ export class CanvasEditor {
   private info = new Map<string, ComponentJSON>();
   private readonly hosted: Hosted;
   private notified: Drawing;
+  private field: { target: FieldTarget; ui: TextField } | undefined;
 
   constructor(
     private readonly root: HTMLElement,
@@ -93,6 +97,7 @@ export class CanvasEditor {
   }
 
   load(d: Drawing): void {
+    this.field?.ui.close();
     this.notified = d;
     this.hosted.ctrl.load(d);
     this.hosted.zoom.fit();
@@ -135,15 +140,37 @@ export class CanvasEditor {
   private changed(): void {
     const s = this.hosted.ctrl.state();
     markTool(this.root, this.hosted.canvas.parentElement as HTMLElement, s.tool);
+    const place = this.field && this.place(this.field.target);
+    if (place) this.field?.ui.place(place);
     if (s.drawing === this.notified || s.gesture?.kind === "move") return;
     this.notified = s.drawing;
     this.host.changed(this.netlist());
   }
 
-  /** Only probes are carried out: the `edit` and `note` fields of the label and text tools come with I4. */
   private effect(e: Effect): void {
+    if (e.kind === "edit") this.edit({ kind: "text", owner: e.owner });
+    else if (e.kind === "note") this.edit({ kind: "new-note", at: e.at });
     const p = e.kind === "probe" ? probeOf(this.drawing, e.selection) : undefined;
     if (p) this.host.probe(p.kind, p.value);
+  }
+
+  private place(t: FieldTarget) {
+    const ctrl = this.hosted.ctrl;
+    return fieldPlace(this.drawing, t, ctrl.view().text, ctrl.camera());
+  }
+
+  /** Opens the field of `target`; its text is one undo step. */
+  private edit(target: FieldTarget): void {
+    this.field?.ui.close();
+    const place = this.place(target);
+    if (!place) return;
+    const box = this.hosted.canvas.parentElement as HTMLElement;
+    const ui = openField(box, place, fieldText(this.drawing, target), (text) => {
+      this.field = undefined;
+      if (text !== undefined) this.hosted.ctrl.commit(applyField(this.drawing, target, text));
+      this.hosted.canvas.focus();
+    });
+    this.field = { target, ui };
   }
 
   private bind(): void {

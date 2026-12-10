@@ -1194,6 +1194,21 @@ body.pg-resizing {
 .ed-canvas-2d {
   overflow: hidden;
 }
+.ed-field {
+  position: absolute;
+  z-index: 1;
+  margin: -2px 0 0 -3px;
+  padding: 1px 2px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: var(--card);
+  color: var(--text);
+  line-height: 1.25;
+  resize: none;
+  user-select: text;
+  /* Grows with its text from the min-width set by the editor. */
+  field-sizing: content;
+}
 .ed-surface {
   position: absolute;
   inset: 0;
