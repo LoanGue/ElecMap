@@ -104,6 +104,32 @@ filter.symbolicTransferFunction({ output: "out", names: { R1: "R_a", R2: "R_b" }
 // uses R_a and R_b instead of R_{1} and R_{2}
 ```
 
+### Same name, same quantity
+
+Components given the same name are one quantity: the expression is simplified with them equal, as a textbook does for a Sallen-Key with equal resistors and capacitors.
+
+```ts
+const sallenKey = new ElecMap(`
+V1 in 0 AC 1
+R1 in a 10k
+R2 a b 10k
+C1 a out 10n
+C2 b 0 10n
+E1 out 0 b 0 1
+`);
+const H = sallenKey.symbolicTransferFunction({
+  output: "out",
+  names: { R1: "R", R2: "R", C1: "C", C2: "C" },
+});
+H.toLatex();
+H.substitute().naturalFrequency(); // 1591.5   (the value of R1 and C1)
+H.substitute({ R2: 20e3 }).naturalFrequency(); // 795.8   (R changes for R1 and R2)
+```
+
+<div class="em-math">\frac{A_{E1}}{1 + R C \left(3 - A_{E1}\right) s + R^{2} C^{2} s^{2}}</div>
+
+The shared symbol is worth the value of the first component and lists the others in `shared` (`H.symbols[0].shared` is `["R2"]`).
+
 ## Descending powers
 
 ```ts

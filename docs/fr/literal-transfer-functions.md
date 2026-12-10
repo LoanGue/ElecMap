@@ -104,6 +104,32 @@ filter.symbolicTransferFunction({ output: "out", names: { R1: "R_a", R2: "R_b" }
 // utilise R_a et R_b au lieu de R_{1} et R_{2}
 ```
 
+### Même nom, même grandeur
+
+Des composants de même nom sont une seule grandeur : l'expression est simplifiée en les supposant égaux, comme le fait un cours pour un Sallen-Key à résistances et condensateurs égaux.
+
+```ts
+const sallenKey = new ElecMap(`
+V1 in 0 AC 1
+R1 in a 10k
+R2 a b 10k
+C1 a out 10n
+C2 b 0 10n
+E1 out 0 b 0 1
+`);
+const H = sallenKey.symbolicTransferFunction({
+  output: "out",
+  names: { R1: "R", R2: "R", C1: "C", C2: "C" },
+});
+H.toLatex();
+H.substitute().naturalFrequency(); // 1591.5   (la valeur de R1 et C1)
+H.substitute({ R2: 20e3 }).naturalFrequency(); // 795.8   (R change pour R1 et R2)
+```
+
+<div class="em-math">\frac{A_{E1}}{1 + R C \left(3 - A_{E1}\right) s + R^{2} C^{2} s^{2}}</div>
+
+Le symbole partagé vaut la valeur du premier composant et liste les autres dans `shared` (`H.symbols[0].shared` vaut `["R2"]`).
+
 ## Puissances décroissantes
 
 ```ts
