@@ -7,6 +7,7 @@ import type { ElecMap } from "../../src";
 import type { Example, Tab } from "./examples";
 import { spice } from "./format";
 import type { Lang } from "./i18n";
+import { outputGuess, portNodes } from "./ports";
 
 export interface State {
   netlist: string;
@@ -102,11 +103,13 @@ export function fixSelections(
   circuit: ElecMap,
   ground: string,
   selected: string | undefined,
+  drawn = false,
 ): string | undefined {
   const nodes = circuit.nodes();
   const ids = circuit.components().map((c) => c.id);
   const sources = sourceIds(circuit);
-  const guess = nodes.includes("out") ? "out" : (nodes[nodes.length - 1] ?? ground);
+  const others = nodes.filter((n) => `${VOLTAGE}${n}` !== state.input);
+  const guess = outputGuess(portNodes(others, drawn)) ?? ground;
   if (!nodes.includes(state.output)) state.output = guess;
   if (state.reference !== "" && !nodes.includes(state.reference)) state.reference = "";
   if (!ids.includes(state.outCurrent)) state.outCurrent = ids[0] ?? "";

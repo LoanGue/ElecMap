@@ -18,7 +18,8 @@ import { STRINGS } from "./i18n";
 import { figure as plotFigure, onPlotLeave, onPlotMove, plotRegistry } from "./plots";
 import { highlights, probe } from "./probe";
 import type { ProbeKind } from "./probe";
-import { defaultState, detectLang, fixSelections, sourceIds, toggle } from "./state";
+import { movesPort, openInput, withPort } from "./ports";
+import { defaultState, detectLang, fixSelections, sourceIds, toggle, VOLTAGE } from "./state";
 import type { State } from "./state";
 import { Viewport } from "./viewport";
 import "./style.css";
@@ -35,6 +36,8 @@ document.documentElement.lang = lang;
 /** Current circuit (undefined while the netlist does not compile). */
 let circuit: ElecMap | undefined;
 let ground = "0";
+/** Node driven by the implicit input source (see ports.ts), if any. */
+let port: string | undefined;
 let selected: string | undefined;
 /** Block editor, and the netlist it last generated (the drawing is up to date when they match). */
 let blocks: Editor | undefined;
@@ -223,6 +226,11 @@ function compile(): void {
   try {
     circuit = new ElecMap(state.netlist);
     ground = circuit.toJSON().ground ?? "0";
+    port = openInput(circuit, state, ground);
+    if (port) {
+      circuit = new ElecMap(withPort(state.netlist, port));
+      state.input = `${VOLTAGE}${port}`;
+    }
     const warnings = circuit.circuit.warnings.map((w) => w.message);
     status.innerHTML =
       `<p class="pg-ok">✓ ${t.compiled(circuit.nodes().length, circuit.components().length)}</p>` +
@@ -233,9 +241,10 @@ function compile(): void {
         : "");
   } catch (err) {
     circuit = undefined;
+    port = undefined;
     status.innerHTML = errorBox(err);
   }
-  if (circuit) selected = fixSelections(state, circuit, ground, selected);
+  if (circuit) selected = fixSelections(state, circuit, ground, selected, state.mode === "draw");
   drawSchematic();
   if (state.mode === "draw") blocks?.setCircuit(circuit);
   renderPanel();
@@ -459,7 +468,7 @@ function figure(options: PlotOptions, units: [string, number][]): string {
 
 /** What the analysis panels read from the page, built on each render. */
 function panelContext(): PanelContext {
-  return { state, t, selected, ground, figure };
+  return { state, t, selected, ground, figure, port, drawn: state.mode === "draw" };
 }
 
 // ------------------------------------------------------------------ share
@@ -930,7 +939,8 @@ function wire(): void {
     const key = el.dataset["bind"];
     if (key) {
       (state as unknown as Record<string, string>)[key] = el.value;
-      renderPanel();
+      if (movesPort(key, port)) compile();
+      else renderPanel();
       return;
     }
     const list = el.dataset["list"];

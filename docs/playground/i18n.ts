@@ -124,7 +124,8 @@ const en = {
   equivalentR: "Equivalent resistance",
   thevenin: "Thévenin (DC)",
   notResistive: "not purely resistive",
-  sources: "No independent source: add one (V… or I…) to analyse the circuit.",
+  sources:
+    "No independent source: add one (V… or I…), or tag the input wire (Ve) to drive it, to analyse the circuit.",
   noAc: "Every source has AC 0: the transfer function uses the first source.",
   types: {
     resistor: "resistor",
@@ -343,7 +344,8 @@ const fr: Strings = {
   equivalentR: "Résistance équivalente",
   thevenin: "Thévenin (DC)",
   notResistive: "pas purement résistif",
-  sources: "Aucune source indépendante : ajoutez-en une (V… ou I…) pour analyser le circuit.",
+  sources:
+    "Aucune source indépendante : ajoutez-en une (V… ou I…), ou nommez le fil d’entrée avec une balise (Ve) pour le piloter, afin d’analyser le circuit.",
   noAc: "Toutes les sources ont AC 0 : la fonction de transfert utilise la première source.",
   types: {
     resistor: "résistance",

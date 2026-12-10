@@ -7,6 +7,7 @@
 import type { ElecMap, OutputSpec, TransferOptions } from "../../../src";
 import { bodeControls, bodePlot, metrics } from "../bode";
 import { esc, message, option } from "../format";
+import { PORT, portNodes } from "../ports";
 import { sourceIds, VOLTAGE } from "../state";
 import type { State } from "../state";
 import type { PanelContext } from "./context";
@@ -27,14 +28,19 @@ export function outputSpec(state: TransferInput): OutputSpec {
 /**
  * The transfer specification: `spec` names the input source (for the literal
  * form), `full` also accepts a node voltage as input, and `node` is that node.
+ * An input on the `port` node is its implicit source, so the literal form works.
  */
-export function transferSpec(state: TransferInput): {
+export function transferSpec(
+  state: TransferInput,
+  port?: string,
+): {
   spec: { output: OutputSpec; input?: string };
   full: TransferOptions;
   node: string;
 } {
-  const node = state.input.startsWith(VOLTAGE) ? state.input.slice(VOLTAGE.length) : "";
-  const source = node ? "" : state.input;
+  const picked = state.input.startsWith(VOLTAGE) ? state.input.slice(VOLTAGE.length) : "";
+  const node = picked === port ? "" : picked;
+  const source = picked && picked === port ? PORT : node ? "" : state.input;
   const spec = { output: outputSpec(state), ...(source ? { input: source } : {}) };
   const full: TransferOptions = node ? { ...spec, input: { voltage: node } } : spec;
   return { spec, full, node };
@@ -43,12 +49,13 @@ export function transferSpec(state: TransferInput): {
 /** Input, output and reference selects, and the numeric or literal switch. */
 export function transferControls(c: ElecMap, ctx: PanelContext): string {
   const { state, t, ground } = ctx;
-  const nodes = c.nodes();
+  const nodes = portNodes(c.nodes(), ctx.drawn ?? false);
   const ids = c.components().map((x) => x.id);
   return `
 <div class="pg-controls">
   <label>${t.input}
-    <select data-bind="input">${option("", `${t.auto}`, state.input)}${sourceIds(c)
+    <select data-bind="input">${ctx.port ? "" : option("", `${t.auto}`, state.input)}${sourceIds(c)
+      .filter((id) => id !== PORT)
       .map((id) => option(id, id, state.input))
       .join("")}${nodes
       .filter((n) => n !== state.output)
@@ -83,7 +90,7 @@ export function transferControls(c: ElecMap, ctx: PanelContext): string {
 /** The whole Transfer tab for `c`. */
 export function transferPanel(c: ElecMap, ctx: PanelContext): string {
   const { state, t, figure } = ctx;
-  const { spec, full, node } = transferSpec(state);
+  const { spec, full, node } = transferSpec(state, ctx.port);
   const H = c.transferFunction(full);
   const name = state.outKind === "current" ? "\\frac{I(s)}{V_{in}(s)}" : "H(s)";
   let latex = `${name} = ${H.toLatex()}`;
