@@ -12,9 +12,10 @@
 import type { Orientation } from "../../../src";
 import { TURN } from "../model";
 import type { Drawing, Kind, Pt, Selection } from "../model";
+import { selectionOf } from "../canvas/hit";
 import type { Hit } from "../canvas/hit";
 import type { TextOwner } from "../canvas/scene-text";
-import { drag, dragEnd, dragStart } from "./tool-drag";
+import { drag, dragEnd, dragStart, grid, same, without } from "./tool-drag";
 import { addGround, addLabel, place, remove, rotate } from "./operations";
 import { addWire, connectable } from "./wiring";
 
@@ -75,9 +76,6 @@ export const initialTools = (drawing: Drawing): ToolState => ({
   dir: "right",
 });
 
-const grid = (p: Pt): Pt => ({ x: Math.round(p.x), y: Math.round(p.y) });
-const same = (a: Pt, b: Pt): boolean => a.x === b.x && a.y === b.y;
-
 /** The state with a new drawing, `record` set when it changed. */
 function edited(s: ToolState, drawing: Drawing, patch: Partial<ToolState> = {}): Step {
   const state = { ...s, ...patch, drawing };
@@ -86,14 +84,6 @@ function edited(s: ToolState, drawing: Drawing, patch: Partial<ToolState> = {}):
 
 /** The tool after one use: shift keeps a placing tool in hand. */
 const after = (s: ToolState, shift?: boolean): Tool => (shift ? s.tool : { kind: "select" });
-
-const without = (s: ToolState, keys: ("gesture" | "selection")[]): ToolState => {
-  const { gesture, selection, ...rest } = s;
-  const out: ToolState = rest;
-  if (gesture && !keys.includes("gesture")) out.gesture = gesture;
-  if (selection && !keys.includes("selection")) out.selection = selection;
-  return out;
-};
 
 /** Hands over a tool: drops the gesture in progress. */
 export function setTool(s: ToolState, tool: Tool): ToolState {
@@ -141,9 +131,7 @@ function selectClick(s: ToolState, hit: Hit | undefined): Step {
   if (!hit) return { state: without(s, ["selection"]), effects: [] };
   if (hit.kind === "text") {
     const o = hit.owner;
-    const selection: Selection =
-      o.kind === "part" ? { kind: "part", id: o.id } : { kind: o.kind, index: o.index };
-    return { state: { ...s, selection }, effects: [{ kind: "edit", owner: o }] };
+    return { state: { ...s, selection: selectionOf(hit) }, effects: [{ kind: "edit", owner: o }] };
   }
   if (hit.kind === "pin") {
     const gesture: Gesture = { kind: "wire", start: hit.at, temporary: false };

@@ -123,6 +123,16 @@ describe("playground editor tools", () => {
     expect(esc.state.gesture).toBeUndefined();
   });
 
+  it("keeps the cursor on the grid point under a dragged part", () => {
+    const from = { x: 8, y: 10 };
+    const moving = run(
+      start(),
+      { kind: "dragStart", from, at: from, hit: R1 },
+      { kind: "drag", from, at: { x: 8.4, y: 19.6 } },
+    );
+    expect(moving.state.cursor).toEqual({ x: 8, y: 20 });
+  });
+
   it("pulls a wire out of a pin", () => {
     const pin = { kind: "pin", part: "R1", pin: 1, at: { x: 10, y: 10 } } as const;
     const from = { x: 10, y: 10 };
@@ -133,7 +143,9 @@ describe("playground editor tools", () => {
       { kind: "dragEnd", from, at: { x: 14, y: 12 } },
     );
     expect(records).toHaveLength(1);
-    expect(state.drawing.wires.length).toBeGreaterThan(1);
+    // From the pin (10, 10) across to x = 14, then down to (14, 12).
+    expect(state.drawing.wires).toContainEqual({ x1: 10, y1: 10, x2: 14, y2: 10 });
+    expect(state.drawing.wires).toContainEqual({ x1: 14, y1: 10, x2: 14, y2: 12 });
   });
 
   it("moves a ground with its wire, and a wire's free ends", () => {
