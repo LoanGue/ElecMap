@@ -9,7 +9,7 @@ import { dcPanel } from "./panels/dc";
 import { impedancePanel } from "./panels/impedance";
 import { transferPanel } from "./panels/transfer";
 import { transientPanel } from "./panels/transient";
-import { Editor, emptyDrawing, fromCircuit } from "./editor";
+import { emptyDrawing, fromCircuit } from "./editor";
 import type { Drawing } from "./editor";
 import { symbolNames } from "./edit/naming";
 import { EXAMPLES } from "./examples";
@@ -23,6 +23,9 @@ import { movesPort, needsSource, openInput, withPort } from "./ports";
 import { defaultState, detectLang, fixSelections, sourceIds, toggle, VOLTAGE } from "./state";
 import type { State } from "./state";
 import { Viewport } from "./viewport";
+import { createDrawEditor } from "./draw-editor";
+import type { DrawEditor } from "./draw-editor";
+import type { ZoomView } from "./canvas-editor";
 import "./style.css";
 import type { Lang, Strings } from "./i18n";
 
@@ -41,13 +44,13 @@ let ground = "0";
 let port: string | undefined;
 let selected: string | undefined;
 /** Block editor, and the netlist it last generated (the drawing is up to date when they match). */
-let blocks: Editor | undefined;
+let blocks: DrawEditor | undefined;
 let drawnNetlist: string | undefined;
 /** What the side panel shows: the netlist, or the analysis of `state.tab`. */
 let view: "netlist" | "analysis" = "netlist";
 /** Zoom and pan of the schematic and of the drawing. */
 let schematicView: Viewport | undefined;
-let editorView: Viewport | undefined;
+let editorView: ZoomView | undefined;
 
 // --------------------------------------------------------------- helpers
 
@@ -299,7 +302,7 @@ function zoomLabel(): void {
   if (el && v) el.textContent = `${Math.round(v.scale * 100)} %`;
 }
 
-function activeView(): Viewport | undefined {
+function activeView(): ZoomView | undefined {
   return state.mode === "draw" ? editorView : schematicView;
 }
 
@@ -332,6 +335,7 @@ function highlight(): void {
   if (svg) decorate(svg);
   const drawn = document.querySelector("#pg-editor .ed-canvas svg");
   if (drawn) decorate(drawn);
+  blocks?.highlighted?.();
 }
 
 /**
@@ -919,20 +923,15 @@ function wire(): void {
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) {
     b.addEventListener("click", () => setMode(b.dataset["mode"] as State["mode"]));
   }
-  blocks = new Editor($("#pg-editor"), {
+  ({ editor: blocks, zoom: editorView } = createDrawEditor($("#pg-editor"), {
     t,
     style: () => state.style,
     changed: drawingChanged,
     probe: onProbe,
     decorate,
-  });
-  const drawn = blocks;
-  editorView = new Viewport(drawn.viewport, {
-    onZoom: (s) => {
-      drawn.setZoom(s);
-      zoomLabel();
-    },
-  });
+    highlight: () => highlights(state, selected),
+    zoomed: zoomLabel,
+  }));
   const directives = $<HTMLTextAreaElement>("#pg-directives");
   directives.addEventListener("change", () => blocks?.setDirectives(directives.value));
 
