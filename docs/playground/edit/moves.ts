@@ -4,10 +4,9 @@
  * drawn again through the routing module, with the fewest bends; everything
  * else (other pins, grounds, labels, user nodes) stays where it is.
  *
- * Part bodies are a routing cost, not a wall: a body point costs 300 against
- * 100 per bend, and the router only tries a straight wire, the two L shapes
- * and Z shapes offset by at most 3 cells. A wire crosses a body when none of
- * these candidates avoids it.
+ * Wires never run through a part body: the router tries a straight wire, the
+ * two L shapes and Z shapes offset by at most 3 cells, and searches a maze
+ * route around the bodies when every one of those crosses one.
  *
  * Pure functions on grid units. The caller re-routes from the drawing as it
  * was when the drag began, and only when the grid point under the pointer
@@ -107,8 +106,7 @@ function anchors(d: Drawing, m: Moving): Pt[] {
 /**
  * The drawing after a move, its wires re-routed. Returns the same drawing
  * when the item is not found, and leaves the wiring alone when nothing moves.
- * Part bodies after the move weigh on the routes but do not forbid them: a
- * wire still crosses a body when every straight, L or Z candidate does.
+ * Wires go around the part bodies after the move (see the module comment).
  * `drawing` is not modified.
  */
 export function move(drawing: Drawing, m: Moving): Drawing {

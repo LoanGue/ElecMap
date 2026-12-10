@@ -1,8 +1,11 @@
 /**
  * Re-routing of the block editor: when pins move, the wires attached to them
- * are drawn again with the fewest bends, around other nets and part bodies.
+ * are drawn again with the fewest bends, around other nets and part bodies:
+ * a straight, L or Z wire when one avoids every body, else a maze route, so a
+ * wire never runs through a part.
  * T joints stay T joints; anchors (pins, grounds, labels, user nodes) stay put.
  */
+import { maze } from "./maze";
 import {
   endsOf,
   horizontal,
@@ -82,7 +85,27 @@ function score(path: Pt[], rules: Rules): number {
   return cost;
 }
 
-/** The cheapest path from `a` to `b`: straight, then one bend, then two. */
+const wiresOf = (path: Pt[]): Wire[] => path.slice(1).map((p, i) => segment(path[i] as Pt, p));
+
+/** Whether the path runs through a part body (its ends aside). */
+function throughBody(path: Pt[], blocked: Set<string>, a: Pt, b: Pt): boolean {
+  const ends = new Set([key(a), key(b)]);
+  return wiresOf(path).some((w) => points(w).some((k) => blocked.has(k) && !ends.has(k)));
+}
+
+/** The maze route from `a` to `b` around the part bodies, with the costs of `score`. */
+function mazeRoute(a: Pt, b: Pt, rules: Rules): Pt[] | undefined {
+  return maze(a, b, {
+    walls: rules.blocked,
+    point: (k) => (rules.foreignPoints.has(k) ? 1000 : 0),
+    step: (k) => (rules.foreignSteps.has(k) ? 1000 : 0) + (rules.ownSteps.has(k) ? 20 : 0),
+  });
+}
+
+/**
+ * The cheapest path from `a` to `b`: straight, then one bend, then two; a
+ * maze route when every one of those runs through a part body.
+ */
 function route(a: Pt, b: Pt, rules: Rules): { wires: Wire[]; cost: number } {
   const paths: Pt[][] = [
     [a, { x: b.x, y: a.y }, b],
@@ -95,14 +118,15 @@ function route(a: Pt, b: Pt, rules: Rules): { wires: Wire[]; cost: number } {
   };
   for (const m of span(a.x, b.x)) paths.push([a, { x: m, y: a.y }, { x: m, y: b.y }, b]);
   for (const m of span(a.y, b.y)) paths.push([a, { x: a.x, y: m }, { x: b.x, y: m }, b]);
-  let best = { wires: [] as Wire[], cost: Infinity };
+  let best = { path: [] as Pt[], cost: Infinity };
   for (const raw of paths) {
     const path = clean(raw);
     const cost = path.length < 2 ? 0 : score(path, rules);
-    if (cost < best.cost)
-      best = { wires: path.slice(1).map((p, i) => segment(path[i] as Pt, p)), cost };
+    if (cost < best.cost) best = { path, cost };
   }
-  return best;
+  const around = throughBody(best.path, rules.blocked, a, b) && mazeRoute(a, b, rules);
+  if (around) return { wires: wiresOf(around), cost: score(around, rules) };
+  return { wires: wiresOf(best.path), cost: best.cost };
 }
 
 /**
