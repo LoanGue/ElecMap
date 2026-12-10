@@ -33,6 +33,7 @@ import { connect, toNetlist } from "./netlist";
 import type { Connectivity } from "./netlist";
 import { fromCircuit } from "./circuit-import";
 import { icon, placed } from "./symbols";
+import { markTool, paletteHtml, toolbarHtml } from "./editor-toolbar";
 
 export { connect, emptyDrawing, fromCircuit, icon, PALETTE, pinsOf, rotatable, toNetlist };
 export type { Connectivity, Drawing, Kind, NetLabel, Part, Note, Wire };
@@ -101,25 +102,7 @@ export class Editor {
   ) {
     const t = host.t.editor;
     root.innerHTML = `
-<div class="ed-toolbar" role="toolbar">
-  <div class="ed-group">
-    <button data-tool="select" title="${t.select} (V)">${SELECT_ICON}<span>${t.selectShort}</span></button>
-    <button data-tool="wire" title="${t.wire} (W)">${WIRE_ICON}<span>${t.wireShort}</span></button>
-  </div>
-  <div class="ed-group ed-palette"></div>
-  <div class="ed-group">
-    <button data-tool="ground" title="${t.ground} (G)">${GROUND_ICON}<span>${t.groundShort}</span></button>
-    <button data-tool="label" title="${t.label} (N)">${LABEL_ICON}<span>${t.labelShort}</span></button>
-    <button data-tool="text" title="${t.textTool} (T)">${TEXT_ICON}<span>${t.textToolShort}</span></button>
-  </div>
-  <div class="ed-group ed-actions">
-    <button data-action="rotate" title="${t.rotate} (R)">⟳</button>
-    <button data-action="delete" title="${t.delete} (Del)">🗑</button>
-    <button data-action="undo" title="${t.undo} (Ctrl+Z)">↶</button>
-    <button data-action="redo" title="${t.redo} (Ctrl+Y)">↷</button>
-    <button data-action="clear" title="${t.clear}" class="ed-text">${t.clear}</button>
-  </div>
-</div>
+${toolbarHtml(host.t)}
 <div class="ed-canvas" tabindex="0" aria-label="${t.canvas}"></div>
 <div class="ed-status"></div>
 <div class="ed-props"></div>`;
@@ -193,10 +176,7 @@ export class Editor {
   palette(): void {
     const t = this.host.t;
     const style = this.host.style();
-    (this.root.querySelector(".ed-palette") as HTMLElement).innerHTML = PALETTE.map((k) => {
-      const name = t.editor.parts[k] ?? k;
-      return `<button data-part="${k}" title="${name}" aria-label="${name}">${icon(k, style)}</button>`;
-    }).join("");
+    (this.root.querySelector(".ed-palette") as HTMLElement).innerHTML = paletteHtml(t, style);
     this.toolbar();
   }
 
@@ -569,13 +549,7 @@ export class Editor {
   }
 
   private toolbar(): void {
-    for (const b of this.root.querySelectorAll<HTMLButtonElement>(".ed-toolbar button")) {
-      const on =
-        (b.dataset["tool"] !== undefined && b.dataset["tool"] === this.tool.kind) ||
-        (this.tool.kind === "place" && b.dataset["part"] === this.tool.part);
-      b.classList.toggle("on", on);
-    }
-    this.canvas.dataset["tool"] = this.tool.kind;
+    markTool(this.root, this.canvas, this.tool);
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -1035,9 +1009,3 @@ function esc(text: string): string {
     (ch) => `&${{ "&": "amp", "<": "lt", ">": "gt", '"': "quot" }[ch] as string};`,
   );
 }
-
-const SELECT_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 3l14 9-6 1.5L10 20z" fill="currentColor"/></svg>`;
-const WIRE_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 6h10v12h8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="3" cy="6" r="2" fill="currentColor"/><circle cx="21" cy="18" r="2" fill="currentColor"/></svg>`;
-const GROUND_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3v9M5 12h14M8 16h8M11 20h2" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
-const LABEL_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 12l5-6h13v12H8z" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
-const TEXT_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 6h14M12 6v13M9 19h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;

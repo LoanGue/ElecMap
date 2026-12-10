@@ -110,6 +110,11 @@ export function createController(o: ControllerOptions) {
       state = initialTools(drawing);
       o.changed();
     },
+    /** Rebuilds the scene: new highlights, circuit values, style or fonts. */
+    refresh() {
+      shown = undefined;
+      o.changed();
+    },
     setCamera(cam: Camera) {
       camera = cam;
       o.changed();

@@ -1191,6 +1191,17 @@ body.pg-resizing {
 .ed-canvas svg {
   display: block;
 }
+.ed-canvas-2d {
+  overflow: hidden;
+}
+.ed-surface {
+  position: absolute;
+  inset: 0;
+  display: block;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+}
 .ed-canvas[data-tool="wire"],
 .ed-canvas[data-tool="place"],
 .ed-canvas[data-tool="ground"],

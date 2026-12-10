@@ -162,4 +162,21 @@ describe("playground canvas controller", () => {
     c.key({ key: "Shift", shift: true });
     expect(changes()).toBe(n);
   });
+
+  it("rebuilds the scene on refresh only", () => {
+    let renders = 0;
+    let changes = 0;
+    const c = createController({
+      drawing: bare(),
+      render: (d) => (renders++, { scene: scene(d, { style: "iec", sprites }), text: [] }),
+      changed: () => changes++,
+      effect: () => undefined,
+    });
+    c.view();
+    c.view();
+    expect(renders).toBe(1);
+    c.refresh();
+    c.view();
+    expect([renders, changes]).toEqual([2, 1]);
+  });
 });
