@@ -43,6 +43,7 @@ describe("playground netlist and circuit import", () => {
     ],
     grounds: [{ x: 5, y: 8 }],
     labels: [{ x: 8, y: 2, name: "out" }],
+    texts: [{ x: 1, y: 1, text: "RC low-pass" }],
     nodes: [],
     directives: "",
   };
@@ -84,6 +85,7 @@ describe("playground netlist and circuit import", () => {
         { x: 0, y: 0, name: "a" },
         { x: 2, y: 5, name: "a" },
       ],
+      texts: [],
       nodes: [],
       directives: "",
     });

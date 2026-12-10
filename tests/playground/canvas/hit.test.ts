@@ -79,6 +79,8 @@ describe("canvas hit testing", () => {
     expect(selectionOf(name)).toEqual({ kind: "part", id: "R1" });
     const tag = { kind: "text", owner: { kind: "label", index: 2 } } as const;
     expect(selectionOf(tag)).toEqual({ kind: "label", index: 2 });
+    const note = { kind: "text", owner: { kind: "text", index: 1 } } as const;
+    expect(selectionOf(note)).toEqual({ kind: "text", index: 1 });
     const pin = { kind: "pin", part: "R1", pin: 1, at: { x: 4, y: 0 } } as const;
     expect(selectionOf(pin)).toEqual({ kind: "part", id: "R1" });
     expect(selectionOf({ kind: "wire", at: { x: 1, y: 2 } })).toEqual({
@@ -157,5 +159,12 @@ describe("canvas hit testing", () => {
   it("finds nothing on an empty drawing", () => {
     expect(hitTest(input({}), { x: 0, y: 0 }, 1)).toBeUndefined();
     expect(hitTest(input({}), { x: 0, y: 0 }, 0.1, "touch")).toBeUndefined();
+  });
+
+  it("hits a plain text zone by its block box", () => {
+    const d = input({ texts: [{ x: 2, y: 3, text: "Hello\nworld" }] });
+    const hit = hitTest(d, { x: 50, y: 75 }, 1);
+    expect(hit).toEqual({ kind: "text", owner: { kind: "text", index: 0 } });
+    expect(hit && selectionOf(hit)).toEqual({ kind: "text", index: 0 });
   });
 });

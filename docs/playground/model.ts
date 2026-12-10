@@ -45,11 +45,17 @@ export interface NetLabel extends Pt {
   name: string;
 }
 
+export interface TextBox extends Pt {
+  text: string;
+}
+
 export interface Drawing {
   parts: Part[];
   wires: Wire[];
   grounds: Pt[];
   labels: NetLabel[];
+  /** Plain multi-line text annotations; ignored by connectivity and netlist export. */
+  texts: TextBox[];
   /** Junctions the user placed: anchors kept by simplify and re-routing. */
   nodes: Pt[];
   /** Extra netlist lines: `.model`, `.param`, `K…`. */
@@ -61,6 +67,7 @@ export const emptyDrawing = (): Drawing => ({
   wires: [],
   grounds: [],
   labels: [],
+  texts: [],
   nodes: [],
   directives: "",
 });
@@ -71,7 +78,8 @@ export type Selection =
   | { kind: "part"; id: string }
   | { kind: "wire"; at: Pt }
   | { kind: "ground"; index: number }
-  | { kind: "label"; index: number };
+  | { kind: "label"; index: number }
+  | { kind: "text"; index: number };
 
 const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
@@ -99,6 +107,9 @@ export function normalizeDrawing(raw: unknown): Drawing {
     wires: list(d.wires),
     grounds: list(d.grounds),
     labels: list(d.labels),
+    texts: list<TextBox>(d.texts).filter(
+      (t) => typeof t?.x === "number" && typeof t.y === "number" && cleanName(t.text) !== undefined,
+    ),
     nodes: list(d.nodes),
     directives: typeof d.directives === "string" ? d.directives : "",
   };

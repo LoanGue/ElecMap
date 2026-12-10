@@ -5,7 +5,9 @@ import {
   LABEL_FONT,
   NAME_FONT,
   sceneText,
+  TEXT,
   VALUE_FONT,
+  wrapText,
 } from "../../../docs/playground/canvas/scene-text";
 import type { TextFont, TextOptions } from "../../../docs/playground/canvas/scene-text";
 import { SpriteCache } from "../../../docs/playground/canvas/sprites";
@@ -142,5 +144,23 @@ describe("canvas scene text", () => {
       ["1k", true],
       ["out", true],
     ]);
+  });
+
+  it("wraps text zones on manual newlines and max width, sharing the block box", () => {
+    expect(wrapText("a b c\nd", 21, (s) => s.length * 7)).toEqual(["a b", "c", "d"]);
+    expect(wrapText("abcdef", 21, (s) => s.length * 7)).toEqual(["abc", "def"]);
+    const d: Drawing = { ...emptyDrawing(), texts: [{ x: 2, y: 3, text: "Line 1\nLine two" }] };
+    const items = texts(d);
+    expect(items.map((i) => [i.owner, i.text, i.x, i.y, i.font])).toEqual([
+      [{ kind: "text", index: 0 }, "Line 1", 40, 60 + TEXT.font.size, TEXT.font],
+      [{ kind: "text", index: 0 }, "Line two", 40, 60 + TEXT.font.size + TEXT.line, TEXT.font],
+    ]);
+    expect(items[0]?.box).toEqual({
+      x: 40 - TEXT.pad,
+      y: 60 - TEXT.pad,
+      width: 56 + 2 * TEXT.pad,
+      height: 2 * TEXT.line + 2 * TEXT.pad,
+    });
+    expect(items[1]?.box).toEqual(items[0]?.box);
   });
 });

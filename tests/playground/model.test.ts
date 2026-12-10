@@ -29,6 +29,7 @@ describe("playground drawing model", () => {
       wires: [],
       grounds: [],
       labels: [],
+      texts: [],
       nodes: [],
       directives: "",
     });
@@ -107,13 +108,21 @@ describe("playground drawing model", () => {
     expect(normalizeDrawing({ wires: "bad" }).wires).toEqual([]);
   });
 
-  it("keeps names and user nodes through a JSON round trip", () => {
+  it("keeps names, text zones and user nodes through a JSON round trip", () => {
     const d: Drawing = {
       ...emptyDrawing(),
       parts: [{ ...part("resistor"), id: "R1", name: "R_load" }, part("capacitor")],
+      texts: [{ x: 3, y: 5, text: "Filter stage\nfc = 1.6 kHz" }],
       nodes: [{ x: 4, y: 6 }],
     };
     expect(normalizeDrawing(JSON.parse(JSON.stringify(d)))).toEqual(d);
+    const bad = {
+      texts: [
+        { x: 1, y: 2, text: "   " },
+        { x: 1, y: 2, text: "ok" },
+      ],
+    };
+    expect(normalizeDrawing(bad).texts).toEqual([{ x: 1, y: 2, text: "ok" }]);
   });
 
   it("drops empty or non-string names instead of storing undefined", () => {
