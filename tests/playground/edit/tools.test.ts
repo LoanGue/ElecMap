@@ -133,7 +133,9 @@ describe("playground editor tools", () => {
       { kind: "dragEnd", from, at: { x: 14, y: 12 } },
     );
     expect(records).toHaveLength(1);
-    expect(state.drawing.wires.length).toBeGreaterThan(1);
+    // From the pin (10, 10) across to x = 14, then down to (14, 12).
+    expect(state.drawing.wires).toContainEqual({ x1: 10, y1: 10, x2: 14, y2: 10 });
+    expect(state.drawing.wires).toContainEqual({ x1: 14, y1: 10, x2: 14, y2: 12 });
   });
 
   it("moves a ground with its wire, and a wire's free ends", () => {
