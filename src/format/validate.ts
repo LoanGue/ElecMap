@@ -49,13 +49,18 @@ export function isGroundAlias(name: NodeName): boolean {
 
 class UnionFind {
   private readonly parent = new Map<string, string>();
+  /** Iterative: a chain of thousands of nodes would overflow a recursive find. */
   find(x: string): string {
-    let p = this.parent.get(x) ?? x;
-    if (p !== x) {
-      p = this.find(p);
-      this.parent.set(x, p);
+    let root = x;
+    for (let p = this.parent.get(root); p !== undefined && p !== root; p = this.parent.get(root)) {
+      root = p;
     }
-    return p;
+    for (let n = x; n !== root;) {
+      const next = this.parent.get(n) as string;
+      this.parent.set(n, root);
+      n = next;
+    }
+    return root;
   }
   /** Joins two sets; returns false if they were already joined. */
   union(a: string, b: string): boolean {

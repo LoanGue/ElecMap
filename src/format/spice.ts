@@ -81,6 +81,7 @@ import {
   checkWaveformArity,
   titleWarning,
 } from "./spice-checks";
+import { ExpansionBudget } from "./spice-budget";
 
 /** Options for {@link parseSpice}. */
 export interface SpiceParseOptions {
@@ -817,6 +818,7 @@ interface Context {
   globals: ReadonlyMap<string, number>;
   isGround: (n: NodeName) => boolean;
   warnings: string[];
+  budget: ExpansionBudget;
 }
 
 /** Where lines are expanded: the top level, or inside a subcircuit instance. */
@@ -902,6 +904,7 @@ function expand(lines: Line[], scope: Scope, ctx: Context, out: ComponentJSON[])
         continue;
       }
     }
+    ctx.budget.part(l.line);
     out.push(relocate(parseElement(text, l.line, ctx.models, ctx.warnings, scope.params), scope));
   }
 }
@@ -917,6 +920,7 @@ function instantiate(
   ctx: Context,
   out: ComponentJSON[],
 ): void {
+  ctx.budget.instance(line);
   const key = def.name.toUpperCase();
   if (nodes.length !== def.ports.length) {
     fail(
@@ -989,11 +993,14 @@ function splitSubcircuits(lines: Line[]): { top: Line[]; subckts: Map<string, Su
 
 /** Why the line fails as an element, or `undefined` if it parses (detects a SPICE title line). */
 function elementError(l: Line, ctx: Context): { error: unknown } | undefined {
+  const budget = new ExpansionBudget();
   try {
     const scope: Scope = { prefix: "", node: (n) => n, params: new Map(ctx.globals), stack: [] };
-    expand([l], scope, { ...ctx, warnings: [] }, []);
+    expand([l], scope, { ...ctx, warnings: [], budget }, []);
     return undefined;
   } catch (error) {
+    // Too large an expansion is an element, not a title.
+    if (budget.exceeded) throw error;
     return { error };
   }
 }
@@ -1043,6 +1050,7 @@ export function parseSpice(source: string, options: SpiceParseOptions = {}): Spi
     globals,
     isGround: (n) => n === ground || isGroundAlias(n),
     warnings,
+    budget: new ExpansionBudget(),
   };
   const first = top[0];
   const failure =
