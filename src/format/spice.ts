@@ -36,9 +36,11 @@
  * Parameters (`.param K=value`, subcircuit defaults and instance values) are
  * used as `{expression}` in element lines.
  *
- * Comments start with `*` (whole line) or `;` / `$ ` (inline). Lines starting
+ * Comments start with `*` (whole line), `;` (anywhere) or `$` (at the start of a
+ * word, so a node such as `N$1` keeps its `$`; a title keeps it too). Lines starting
  * with `+` continue the previous line. `.title`, `.model`, `.param`, `.subckt`,
- * `.ends`, `.end` are understood; other dot-directives are ignored with a warning.
+ * `.ends`, `.end` are understood (lines after `.end` are ignored with a warning);
+ * other dot-directives are ignored with a warning.
  * The type of an element is the first letter of the last `.`-separated part of
  * its name, so a flattened `X1.R1` is read back as a resistor.
  *
@@ -63,12 +65,14 @@ import { formatExpression, parseExpression, renameProbes, resolveParameters } fr
 import { formatSpice, parseValue } from "./units";
 import { evaluate } from "./expression";
 import { GROUND_ALIASES } from "./validate";
+import { afterEndWarning, titleWarning } from "./spice-checks";
 
 /** Options for {@link parseSpice}. */
 export interface SpiceParseOptions {
   /**
    * Whether the first line is a title, as in classic SPICE.
-   * `"auto"` (default) treats it as a title only if it does not look like an element line.
+   * `"auto"` (default) treats it as a title only if it does not parse as an element line;
+   * a title that starts like an element (`V1 …`) adds a warning with the parse error.
    */
   titleLine?: boolean | "auto";
   /** Ground node name (default `"0"`). `gnd` / `GND` are always aliases of the ground. */
@@ -85,6 +89,8 @@ export interface SpiceParseResult {
 interface Line {
   text: string;
   line: number;
+  /** Text before `$` comments are stripped: a title keeps its `$`. */
+  title: string;
 }
 
 type Token = { kind: "word"; value: string } | { kind: "group"; name: string; args: string[] };
@@ -98,19 +104,18 @@ function logicalLines(source: string): Line[] {
   const out: Line[] = [];
   source.split(/\r?\n/).forEach((raw, i) => {
     const lineNo = i + 1;
-    let text = raw
-      .replace(/;.*$/, "")
-      .replace(/\s\$\s.*$/, "")
-      .trim();
+    const full = raw.replace(/;.*$/, "").trim();
+    let text = full.replace(/(^|\s)\$.*$/, "").trim();
     if (text === "" || text.startsWith("*")) return;
     if (text.startsWith("+")) {
       const prev = out[out.length - 1];
       if (!prev) fail("continuation line without a preceding line", lineNo);
       prev.text += " " + text.slice(1).trim();
+      prev.title += " " + full.slice(1).trim();
       return;
     }
     text = text.replace(/\s+/g, " ");
-    out.push({ text, line: lineNo });
+    out.push({ text, line: lineNo, title: full.replace(/\s+/g, " ") });
   });
   return out;
 }
@@ -953,15 +958,14 @@ function splitSubcircuits(lines: Line[]): { top: Line[]; subckts: Map<string, Su
   return { top, subckts };
 }
 
-/** True if the line parses as a valid element (used to detect a SPICE title line). */
-function looksLikeElement(l: Line, ctx: Context): boolean {
-  if (l.text.startsWith(".")) return false;
+/** Why the line fails as an element, or `undefined` if it parses (detects a SPICE title line). */
+function elementError(l: Line, ctx: Context): { error: unknown } | undefined {
   try {
     const scope: Scope = { prefix: "", node: (n) => n, params: new Map(ctx.globals), stack: [] };
     expand([l], scope, { ...ctx, warnings: [] }, []);
-    return true;
-  } catch {
-    return false;
+    return undefined;
+  } catch (error) {
+    return { error };
   }
 }
 
@@ -1012,15 +1016,16 @@ export function parseSpice(source: string, options: SpiceParseOptions = {}): Spi
     warnings,
   };
   const first = top[0];
-  if (
-    titleMode === "auto" &&
-    first &&
-    !first.text.startsWith(".") &&
-    !looksLikeElement(first, ctx)
-  ) {
+  const failure =
+    titleMode === "auto" && first && !first.text.startsWith(".")
+      ? elementError(first, ctx)
+      : undefined;
+  if (first && failure) {
     title = top.shift();
+    const warning = titleWarning(first, failure.error);
+    if (warning) warnings.push(warning);
   }
-  if (title) circuit.title = title.text;
+  if (title) circuit.title = title.title;
 
   const elements: Line[] = [];
   for (const l of top) {
@@ -1028,16 +1033,18 @@ export function parseSpice(source: string, options: SpiceParseOptions = {}): Spi
       elements.push(l);
       continue;
     }
-    const [directive, ...rest] = l.text.split(" ");
-    const d = (directive as string).toLowerCase();
+    const [directive = ""] = l.text.split(" ");
+    const d = directive.toLowerCase();
     if (d === ".end") break;
-    if (d === ".title") circuit.title = rest.join(" ");
+    if (d === ".title") circuit.title = l.title.slice(directive.length).trim();
     else if (d !== ".model" && d !== ".param") {
       warnings.push(`Line ${l.line}: directive ${directive} ignored`);
     }
   }
   const scope: Scope = { prefix: "", node: (n) => n, params: new Map(globals), stack: [] };
   expand(elements, scope, ctx, circuit.components);
+  const trailing = afterEndWarning(top, all);
+  if (trailing) warnings.push(trailing);
   return { circuit, warnings };
 }
 
