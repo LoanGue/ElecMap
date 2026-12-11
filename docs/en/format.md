@@ -238,7 +238,7 @@ asc.split("\n").at(-2);
 - Wires only touch at their ends. The drawing is checked against the netlist before it is written, and a net that LTspice would read differently is joined by labels instead of wires.
 - `K` couplings and open switches have no symbol: they are written as a directive and a comment.
 
-In the [playground](https://loangue.github.io/ElecMap/playground/), the **SPICE** and **LTspice** buttons above the schematic download these files with the analysis of the open tab.
+In the [playground](https://loangue.github.io/ElecMap/playground/), the **SPICE** and **LTspice** entries of the **Download** menu above the schematic editor download these files with the analysis of the open tab.
 
 ## Validation
 
