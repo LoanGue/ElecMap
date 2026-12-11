@@ -100,6 +100,7 @@ describe("DC operating point", () => {
   it.each([
     ["sources", "V1 a 0 0.3; V2 b 0 0.1; V3 c 0 0.2; G1 0 m a 0 1; G2 m 0 b 0 1; G3 m 0 c 0 1"],
     ["gains", "V1 a 0 1; V2 b 0 1; V3 c 0 1; G1 0 m a 0 0.3; G2 m 0 b 0 0.1; G3 m 0 c 0 0.2"],
+    ["CCCS gains", "I1 0 a 1; Vs a 0 0; F1 0 m Vs 0.3; F2 m 0 Vs 0.1; F3 m 0 Vs 0.2"],
   ])(
     "treats controlled-source currents that cancel up to rounding in their %s as balanced",
     (_, net) => {
@@ -113,11 +114,7 @@ describe("DC operating point", () => {
   it.each([
     ["a current source into a capacitor", "I1 0 a 1m; C1 a 0 1u", ["a"]],
     ["two current sources in series", "I1 0 a 1m; I2 a b 2m; R1 b 0 1k", ["a"]],
-    [
-      "an inconsistent VCVS loop",
-      "V1 in 0 1; R1 in x 1k; R2 x out 1k; E1 out 0 x 0 2",
-      ["x", "out"],
-    ],
+    ["an inconsistent VCVS loop", "V1 in 0 1; R1 in x 1k; R2 x out 1k; E1 out 0 x 0 2", ["x"]],
     [
       "a net current into a floating island whose internal path is 1 TΩ",
       "V1 in 0 5; R0 in 0 1k; C1 in m 1u; I1 m n 1u; R1 m n 1t; I2 0 m 1n",
@@ -126,12 +123,22 @@ describe("DC operating point", () => {
     [
       "a net current into a floating island mixing 1 kΩ and 1e15 Ω",
       "V1 in 0 5; R0 in 0 1k; C1 in m 1u; I1 m n 1u; R1 m k 1k; R2 k n 1e15; I2 0 k 1n",
-      ["m", "k"],
+      ["m", "n", "k"],
     ],
     [
       "1 fA into a capacitor beside a 1 kV source",
       "V1 x 0 1k; R1 x 0 1; I1 0 a 1f; C1 a 0 1u",
       ["a"],
+    ],
+    [
+      "1 pA into a capacitor beside controlled-source currents that cancel",
+      "V1 a 0 1; V2 b 0 -1; R1 a 0 1k; R2 b 0 1k; G1 0 m a 0 1m; G2 0 m b 0 1m; C1 m 0 1u; I3 0 m 1p",
+      ["m"],
+    ],
+    [
+      "an inconsistent controlled-source loop with a Jordan-block singularity",
+      "R1 a 0 1; G1 0 a b 0 1; G2 b 0 a 0 1; G3 0 b b 0 1; I1 0 a 1m",
+      ["a", "b"],
     ],
   ])("rejects %s instead of returning a gmin value", (_, net, nodes) => {
     const c = new ElecMap(net.split("; ").join(String.fromCharCode(10)));
@@ -146,6 +153,27 @@ describe("DC operating point", () => {
     expect((error as ElecMapError).details).toEqual({ nodes });
     for (const n of nodes) expect((error as ElecMapError).message).toContain(`"${n}"`);
   });
+
+  it("accepts a consistent island beside a divider of 1e18 Ω resistors", () => {
+    const net = "V1 in 0 1; R0 in a 1e18; R1 a 0 1e18; C1 a b 1u; R2 b c 1k; C2 c 0 1u";
+    const op = new ElecMap(net.split("; ").join(String.fromCharCode(10))).operatingPoint();
+    expect(op.gminUsed).toBe(true);
+  });
+
+  it.each([0, 150])(
+    "rejects 1 pA into a capacitor beside 1 A sources, with %i unrelated sections",
+    (n) => {
+      const ladder = Array.from({ length: n }, (_, k) => [
+        `R${k}a n${k} n${k + 1} 1k`,
+        `R${k}b n${k + 1} 0 10k`,
+      ]).flat();
+      const net = ["V1 n0 0 5", ...ladder, "I1 0 a 1", "I2 a 0 0.999999999999", "C1 a 0 1u"];
+      const c = new ElecMap(net.join(String.fromCharCode(10)));
+      expect(() => c.operatingPoint()).toThrow(
+        expect.objectContaining({ details: { nodes: ["a"] } }),
+      );
+    },
+  );
 
   it("models controlled sources", () => {
     const c = new ElecMap(`
