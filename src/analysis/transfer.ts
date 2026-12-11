@@ -12,7 +12,7 @@ import { singleSource } from "../mna/system";
 import type { ResponseOptions, StepMetrics, TimeResponse } from "./response";
 import { defaultDuration, impulseResponseOf, simulateResponse, stepMetrics } from "./response";
 import type { Signal } from "./waveforms";
-import { interpolatePolynomial } from "./interpolation";
+import { centreOnHiddenRoots, interpolatePolynomial } from "./interpolation";
 import { voltageRatio } from "./voltage-input";
 
 // ------------------------------------------------------------------ specs
@@ -107,7 +107,9 @@ const TWO_PI = 2 * Math.PI;
  * are sampled on a circle `s = σ·e^{iθ}` and their coefficients recovered by a
  * discrete Fourier transform. The frequency scale `σ` is chosen from the
  * matrices, then refined from the poles, so that the polynomials are well
- * conditioned. Pole/zero pairs that cancel are removed.
+ * conditioned. Circles far beyond the roots found so far reveal roots whose
+ * terms are lost in the rounding noise; `σ` is then centred on the whole range.
+ * Pole/zero pairs that cancel are removed.
  */
 export function computeRational(
   system: MnaSystem,
@@ -128,6 +130,9 @@ export function computeRational(
       result = interpolate(system, b, form, values, sigma);
     }
   }
+  ({ result, sigma } = centreOnHiddenRoots(result, sigma, (r) =>
+    interpolate(system, b, form, values, r),
+  ));
   return new Rational(result.num.scaleVariable(1 / sigma), result.den.scaleVariable(1 / sigma));
 }
 
@@ -188,6 +193,10 @@ function interpolate(
       yScale = Math.max(yScale, magnitudeScale(form, x, s, values, system));
     }
     if (singular) continue;
+    // Out of floating-point range (a circle far from the circuit's scale).
+    if (![...dSamples, ...nSamples].every((v) => Number.isFinite(v.re) && Number.isFinite(v.im))) {
+      break;
+    }
 
     const den = interpolatePolynomial(dSamples, thetas);
     if (den.isZero()) break;
