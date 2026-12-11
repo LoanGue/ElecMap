@@ -123,7 +123,7 @@ const d = discharge.transient({ tStop: 5e-3 });
 d.voltage("a"); // part de 5 V, décroît avec τ = 1 ms
 ```
 
-Avec `initial: "auto"` (par défaut), un circuit sans point de fonctionnement continu, comme une source de courant qui charge un condensateur, part de l'état `"ic"` (0 V, ou les valeurs `IC=` données) au lieu de lever une erreur. `initial: "op"` lève toujours `SINGULAR_MATRIX` :
+Avec `initial: "auto"` (par défaut), un circuit sans point de fonctionnement continu, comme une source de courant qui charge un condensateur, part de l'état `"ic"` (0 V, ou les valeurs `IC=` données) au lieu de lever une erreur. `initial: "op"` lève toujours `SINGULAR_MATRIX`, comme `"auto"` quand aucun condensateur ni inductance ne se trouve dans la coupe fautive (un circuit qui n'en a aucun) : l'erreur est alors celle du continu, avec les nœuds flottants dans `details.nodes`.
 
 ```ts
 const integrator = new ElecMap(`

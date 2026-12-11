@@ -123,7 +123,7 @@ const d = discharge.transient({ tStop: 5e-3 });
 d.voltage("a"); // starts at 5 V, decays with τ = 1 ms
 ```
 
-With `initial: "auto"` (the default), a circuit that has no DC operating point, such as a current source charging a capacitor, starts from the `"ic"` state (0 V, or the given `IC=` values) instead of throwing. `initial: "op"` still throws `SINGULAR_MATRIX`:
+With `initial: "auto"` (the default), a circuit that has no DC operating point, such as a current source charging a capacitor, starts from the `"ic"` state (0 V, or the given `IC=` values) instead of throwing. `initial: "op"` still throws `SINGULAR_MATRIX`, and so does `"auto"` when no capacitor or inductor sits in the faulty cut set (a circuit without any): the error is then the DC one, with the floating nodes in `details.nodes`.
 
 ```ts
 const integrator = new ElecMap(`
