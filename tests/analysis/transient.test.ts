@@ -195,6 +195,34 @@ describe("transient analysis", () => {
     );
   });
 
+  it("integrates a short last step over its real length", () => {
+    const c = new ElecMap("V1 in 0 0\nR1 in out 1k\nC1 out 0 1u");
+    const tStop = 1.0000001e-3; // a hundred steps of 10 µs, then 1e-10 s
+    for (const method of ["gear2", "trap", "euler"] as const) {
+      const tr = c.transient({
+        tStop,
+        tStep: 1e-5,
+        method,
+        inputs: { V1: { kind: "step", v2: 1 } },
+      });
+      const v = tr.voltage("out");
+      expect(tr.time[tr.time.length - 1]).toBe(tStop);
+      const tol = method === "euler" ? 2e-3 : 1e-4;
+      expect(Math.abs((v[v.length - 1] as number) - (1 - Math.exp(-tStop / 1e-3)))).toBeLessThan(
+        tol,
+      );
+    }
+  });
+
+  it("starts the trapezoidal method without losing the LC tank energy", () => {
+    const c = new ElecMap("C1 a 0 1u IC=1\nL1 a 0 1m");
+    const tr = c.transient({ tStop: 1e-3, tStep: 1e-5, method: "trap" });
+    const v = tr.voltage("a");
+    const iL = tr.current("L1");
+    const energy = (k: number) => 0.5e-6 * (v[k] as number) ** 2 + 0.5e-3 * (iL[k] as number) ** 2;
+    expect(energy(v.length - 1) / energy(0)).toBeCloseTo(1, 4);
+  });
+
   it("reports the floating nodes when a circuit without C or L has no DC solution", () => {
     const c = new ElecMap("I1 0 a 1m\nR1 b 0 1k\nI2 0 b 1m\nI3 a 0 2m");
     const expected = expect.objectContaining({

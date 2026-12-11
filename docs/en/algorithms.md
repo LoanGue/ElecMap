@@ -77,7 +77,7 @@ Poles and zeros come from the Aberth–Ehrlich solver. Cutoff frequencies are fo
 
 ## Time domain
 
-**Transient analysis** integrates `C·x' + G·x = b(t)` with a fixed step `h`. The first step is backward Euler, the following ones use the chosen method:
+**Transient analysis** integrates `C·x' + G·x = b(t)` with a fixed step `h`; the last step is shortened to end exactly on `tStop`. The first step is backward Euler (graded sub-steps for `trap`, see below), the following ones use the chosen method:
 
 | method            | update                                             | notes                                                   |
 | ----------------- | -------------------------------------------------- | ------------------------------------------------------- |
@@ -85,7 +85,9 @@ Poles and zeros come from the Aberth–Ehrlich solver. Cutoff frequencies are fo
 | `trap`            | `(C/h + G/2)·xₙ₊₁ = (bₙ₊₁ + bₙ − G·xₙ)/2 + C·xₙ/h` | 2nd order, conserves the energy of lossless LC circuits |
 | `euler`           | `(C/h + G)·xₙ₊₁ = bₙ₊₁ + C·xₙ/h`                   | 1st order, strongly damped                              |
 
-The step matrix is factorised once. The initial state is the DC operating point with the sources at `t = 0`, or, with initial conditions, the charges `C·x(0)` built from the `IC=` values; consistent algebraic unknowns are then obtained with a vanishing backward-Euler step. Currents of capacitors and inductors' voltages use the derivative `x'`, estimated by second-order backward differences.
+Each step uses its real length `hₙ₊₁`: a step that differs from `h` (the last one) uses the variable-step formulas, `gear2` with `ω = hₙ₊₁/hₙ`: `((1 + 2ω)/((1 + ω)·hₙ₊₁)·C + G)·xₙ₊₁ = bₙ₊₁ + C·((1 + ω)·xₙ − ω²/(1 + ω)·xₙ₋₁)/hₙ₊₁`, which reduces to the table for `ω = 1`. Above `ω = 2` (BDF2 is zero-stable up to `1 + √2`) the step falls back to backward Euler. `trap` does not start with a full Euler step, after which an LC tank keeps only `1/(1 + (ω₀h)²)` of its energy. It takes unstored sub-steps instead: backward Euler up to `10⁻³·h`, which makes the state consistent, then trapezoidal sub-steps doubling up to `0.512·h`, then the rest of the step. The short sub-steps resolve fast transients, which a single trapezoidal step much longer than their time constant would turn into ringing (amplification `(1 − h/2τ)/(1 + h/2τ) → −1`).
+
+Each step matrix is factorised once (one per step length). The initial state is the DC operating point with the sources at `t = 0`, or, with initial conditions, the charges `C·x(0)` built from the `IC=` values; consistent algebraic unknowns are then obtained with a vanishing backward-Euler step. Currents of capacitors and inductors' voltages use the derivative `x'`, estimated by second-order backward differences (variable-step form when the steps differ).
 
 **Responses of a transfer function** (`stepResponse`, `impulseResponse`, `response`) are exact: `H(s)` is turned into a controllable canonical state-space model (time-scaled by `σ`, the geometric mean of the poles' magnitudes, for conditioning), discretised with the matrix exponential of the augmented matrix `[[A, B], [0, 0]]·h` (scaling and squaring, Padé 13 — Higham 2005). Inputs are held constant over a step, so steps and piecewise-constant inputs are exact, and smooth inputs have an `O(h)` error.
 
