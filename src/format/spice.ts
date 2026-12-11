@@ -27,7 +27,10 @@
  * CJE CJC)`, `NMOS`/`PMOS(VTO KP LAMBDA GAMMA PHI CGSO CGDO)`. Parameters written
  * on the element line override them, and the bare names `NPN`, `PNP`, `NMOS`,
  * `PMOS` stand for a default model (ElecMap extensions). Unsupported model
- * parameters are ignored with a warning.
+ * parameters are ignored with a warning. On element lines, an extra word, an
+ * unknown parameter, extra waveform arguments or a second waveform are errors;
+ * the LTspice parasitics of R, C and L (`TC`, `Rser`, `Rpar`, `Cpar`, `Lser`) are
+ * ignored with a warning.
  *
  * Subcircuits: `.subckt NAME port… [PARAMS:] [K=default…]` … `.ends`, used with
  * `Xname node… NAME [K=value…]`. They are flattened: the elements of `X1` become
@@ -65,7 +68,14 @@ import { formatExpression, parseExpression, renameProbes, resolveParameters } fr
 import { formatSpice, parseValue } from "./units";
 import { evaluate } from "./expression";
 import { GROUND_ALIASES } from "./validate";
-import { afterEndWarning, titleWarning } from "./spice-checks";
+import {
+  OPAMP_PARAMS,
+  UNMODELLED_PARAMS,
+  afterEndWarning,
+  checkElementTokens,
+  checkWaveformArity,
+  titleWarning,
+} from "./spice-checks";
 
 /** Options for {@link parseSpice}. */
 export interface SpiceParseOptions {
@@ -181,6 +191,7 @@ function splitParams(ws: string[]): { positional: string[]; params: Map<string, 
 }
 
 function parseWaveform(name: string, args: string[], line: number): Waveform {
+  checkWaveformArity(name, args, line);
   const v = (k: number, what: string) => num(args[k], what, line);
   const opt = (k: number) =>
     args[k] === undefined ? undefined : num(args[k], `argument ${k + 1}`, line);
@@ -249,6 +260,9 @@ function parseSource(
       if (t.name === "AC") {
         comp.ac = acSpec(t.args, line);
       } else {
+        const prev = rest.slice(0, k).find((x) => x.kind === "group" && x.name !== "AC");
+        if (prev?.kind === "group")
+          fail(`${id}: more than one waveform (${t.name} after ${prev.name})`, line);
         comp.waveform = parseWaveform(t.name, t.args, line);
       }
       continue;
@@ -661,6 +675,11 @@ function parseElement(
     if (p.length < count) fail(`${id}: expected ${what}`, line);
   };
   const two = (): [NodeName, NodeName] => [p[0] as string, p[1] as string];
+  const only = (kind: keyof typeof UNMODELLED_PARAMS, accepted: readonly string[]) =>
+    checkElementTokens({ id, kind, line }, p, 3, params, accepted, {
+      keys: UNMODELLED_PARAMS[kind],
+      warnings,
+    });
   const icParam = () => {
     const ic = params.get("IC");
     return ic === undefined ? {} : { ic: num(ic, `${id} IC`, line) };
@@ -669,9 +688,11 @@ function parseElement(
   switch (letter) {
     case "R":
       need(3, "2 nodes and a value");
+      only("resistor", []);
       return { id, type: "resistor", nodes: two(), value: num(p[2], `${id} value`, line) };
     case "C":
       need(3, "2 nodes and a value");
+      only("capacitor", ["IC"]);
       return {
         id,
         type: "capacitor",
@@ -681,6 +702,7 @@ function parseElement(
       };
     case "L":
       need(3, "2 nodes and a value");
+      only("inductor", ["IC"]);
       return {
         id,
         type: "inductor",
@@ -737,6 +759,7 @@ function parseElement(
       const model = p[p.length - 1]?.toUpperCase();
       if (model !== "OPAMP") fail(`${id}: unknown subcircuit "${p[p.length - 1] ?? ""}"`, line);
       if (p.length !== 4) fail(`${id}: OPAMP expects 3 nodes (in+ in- out)`, line);
+      checkElementTokens({ id, kind: "op-amp", line }, p, 4, params, OPAMP_PARAMS);
       const comp: ComponentJSON = {
         id,
         type: "opamp",
