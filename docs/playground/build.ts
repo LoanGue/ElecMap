@@ -21,7 +21,7 @@ const HTML = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ElecMap — Playground</title>
-<meta name="description" content="Try ElecMap in the browser: write a SPICE netlist, see its schematic, operating point, transfer function, Bode plot and transient response.">
+<meta name="description" content="Try ElecMap in the browser: draw a schematic or write a SPICE netlist, see its operating point, transfer function, Bode plot and transient response.">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("tsd-theme")||"os"}catch(e){document.documentElement.dataset.theme="os"}</script>
 <link rel="stylesheet" href="playground.css">
 </head>
