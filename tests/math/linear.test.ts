@@ -82,3 +82,50 @@ describe("ComplexLU.determinant", () => {
     expect(lu.determinant().equals(new Complex(-6), 1e-15)).toBe(true);
   });
 });
+
+describe("pivoting on badly scaled matrices", () => {
+  // MNA of `V1 in 0 1 / Rbus in a 10u / Rload a 0 1 / Rleak a b 1g / Rs b 0 1g`:
+  // entries span 1e5 to 1e-9 S, yet the matrix is well conditioned row by row.
+  const busbar = [
+    [1e5, -1e5, 0, 1],
+    [-1e5, 1e5 + 1 + 1e-9, -1e-9, 0],
+    [0, -1e-9, 2e-9, 0],
+    [1, 0, 0, 0],
+  ];
+
+  it("solves a real system whose small rows sit far below the largest entry", () => {
+    const x = new RealLU(busbar).solve([0, 0, 0, 1]);
+    expect(x[2]).toBeCloseTo(0.499995, 9);
+  });
+
+  it("solves a complex system with a 1 pΩ resistor next to a 1 F capacitor", () => {
+    // `V1 in 0 AC 1 / R1 in out 1p / C1 out 0 1` at ω = 1 rad/s.
+    const A = [
+      [new Complex(1e12), new Complex(-1e12), new Complex(1)],
+      [new Complex(-1e12), new Complex(1e12, 1e3), Complex.ZERO],
+      [new Complex(1), Complex.ZERO, Complex.ZERO],
+    ];
+    const x = new ComplexLU(A).solve([0, 0, 1]);
+    const expected = new Complex(1).div(new Complex(1, 1e-9));
+    expect((x[1] as Complex).equals(expected, 1e-12)).toBe(true);
+  });
+
+  it("returns the determinant of the original matrix, not of the scaled one", () => {
+    const lu = new ComplexLU([
+      [new Complex(1e12), new Complex(3)],
+      [new Complex(2e-6), new Complex(5e-9)],
+    ]);
+    const expected = 1e12 * 5e-9 - 3 * 2e-6;
+    expect(lu.determinant().sub(expected).abs()).toBeLessThan(1e-12 * Math.abs(expected));
+  });
+
+  it("still rejects a matrix that is singular after scaling", () => {
+    expect(
+      () =>
+        new RealLU([
+          [1e12, 2e12],
+          [1e-9, 2e-9],
+        ]),
+    ).toThrow(/singular/);
+  });
+});
