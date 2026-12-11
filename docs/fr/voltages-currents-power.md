@@ -72,6 +72,30 @@ op.nodeVoltages(); // { "0": 0, in: 5, out: 5 }
 op.currents(); // { V1: 0, R1: 0, C1: 0 }
 ```
 
+Un nœud sans chemin continu (seulement des condensateurs ou des sources de courant) n'a pas de tension continue définie. ElecMap ajoute alors `gmin = 1e-12 S` de chaque nœud vers la masse, le signale par `gminUsed`, et les avertissements du circuit nomment le nœud :
+
+```ts
+const coupled = new ElecMap(`
+V1 in 0 5
+R1 in 0 1k
+C1 in a 1u
+C2 a 0 1u
+`);
+coupled.operatingPoint().gminUsed; // true
+coupled.voltage("a"); // 0
+coupled.circuit.warnings.map((w) => w.code); // ["NO_DC_PATH"]
+```
+
+Quand les courants entrant dans un tel nœud ne peuvent pas s'équilibrer, aucune solution continue n'existe, et l'erreur nomme les nœuds au lieu de renvoyer une tension de l'ordre de `I / gmin` :
+
+```ts
+new ElecMap(`
+I1 0 a 1m
+C1 a 0 1u
+`).voltage("a");
+// throws ElecMapError SINGULAR_MATRIX, details: { nodes: ["a"] }
+```
+
 ### Solution AC à une fréquence
 
 ```ts

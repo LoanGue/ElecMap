@@ -57,8 +57,9 @@ describe("playground DC panel", () => {
   });
 
   it("shows the balance when gmin leaks power from a floating node", () => {
-    const html = panel("I1 0 a 1m\nC1 a 0 1u\n");
-    expect(html).toMatch(/\(Σ P\)<\/td><td class="num">-1 MW<\/td>/);
+    // A capacitor-coupled island whose 1 µA loop sets ±500 V across the gmin conductances.
+    const html = panel("V1 in 0 5\nR0 in 0 1k\nC1 in m 1u\nI1 m n 1u\nR1 m n 1g\n");
+    expect(html).toMatch(/\(Σ P\)<\/td><td class="num">-499.5 nW<\/td>/);
     expect(html).toContain(` · ${STRINGS.en.gmin}</p>`);
   });
 

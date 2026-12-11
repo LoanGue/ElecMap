@@ -181,4 +181,17 @@ describe("transient analysis", () => {
     const err = Math.max(...v.map((vk, k) => Math.abs(vk - (ref.value[k] as number))));
     expect(err).toBeLessThan(1e-4);
   });
+
+  it("starts an integrator with no DC solution from zero in auto mode", () => {
+    const c = new ElecMap(`
+      I1 0 a 1m
+      C1 a 0 1u
+    `);
+    const tr = c.transient({ tStep: 1e-5, tStop: 1e-3 });
+    const v = tr.voltage("a");
+    tr.time.forEach((t, k) => expect(v[k]).toBeCloseTo(t * 1e3, 6));
+    expect(() => c.transient({ tStep: 1e-5, tStop: 1e-3, initial: "op" })).toThrow(
+      expect.objectContaining({ code: "SINGULAR_MATRIX" }),
+    );
+  });
 });

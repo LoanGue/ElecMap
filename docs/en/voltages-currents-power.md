@@ -72,6 +72,30 @@ op.nodeVoltages(); // { "0": 0, in: 5, out: 5 }
 op.currents(); // { V1: 0, R1: 0, C1: 0 }
 ```
 
+A node with no DC path (only capacitors, or current sources) has no defined DC voltage. ElecMap then adds `gmin = 1e-12 S` from every node to ground, flags it with `gminUsed`, and the circuit's warnings name the node:
+
+```ts
+const coupled = new ElecMap(`
+V1 in 0 5
+R1 in 0 1k
+C1 in a 1u
+C2 a 0 1u
+`);
+coupled.operatingPoint().gminUsed; // true
+coupled.voltage("a"); // 0
+coupled.circuit.warnings.map((w) => w.code); // ["NO_DC_PATH"]
+```
+
+When the currents into such a node cannot balance, no DC solution exists, and the error names the nodes instead of returning a voltage of the order of `I / gmin`:
+
+```ts
+new ElecMap(`
+I1 0 a 1m
+C1 a 0 1u
+`).voltage("a");
+// throws ElecMapError SINGULAR_MATRIX, details: { nodes: ["a"] }
+```
+
 ### AC solution at one frequency
 
 ```ts

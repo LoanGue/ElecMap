@@ -34,7 +34,7 @@ Every analysis works on the system `(G + s·C)·x = b`, assembled once per circu
 
 The same matrices are evaluated at `s = 0` (DC, real LU), `s = jω` (AC, complex LU) or kept as a polynomial matrix in `s` (transfer functions). Any quantity (voltage between two nodes, current through a component) is a _linear form_ `Σ (g + s·c)·x` evaluated on the solution.
 
-When the DC system is singular because a node has no DC path (behind series capacitors), a `gmin = 1e-12 S` conductance to ground is added, as in SPICE; `DcSolution.gminUsed` reports it.
+When the DC system is singular because a node has no DC path (behind series capacitors), a `gmin = 1e-12 S` conductance to ground is added, as in SPICE; `DcSolution.gminUsed` reports it, and the circuit's `NO_DC_PATH` warnings name the nodes. The gmin solution is kept only if it solves the original equations: the residual at each node is the current its gmin conductance carries, so the system is solved again with `gmin / 1000`. Where that current shrinks with gmin, the singular system is consistent and the solution stands. Where it does not (current sources into a cut set with no DC path, an inconsistent controlled-source loop), no DC solution exists and `SINGULAR_MATRIX` is thrown with those nodes in `details.nodes`. Rows are compared after dividing each by its largest coefficient, and currents below 1e-9 of the source terms count as rounding.
 
 ## Non-linear circuits
 

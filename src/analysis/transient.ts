@@ -27,7 +27,8 @@ export interface TransientOptions {
    * Initial state:
    * - `"op"`: DC operating point with the sources at their `t = 0` value;
    * - `"ic"`: capacitors and inductors start at their `ic` value (0 when absent), like SPICE `UIC`;
-   * - `"auto"` (default): `"ic"` if any capacitor or inductor has an `ic`, otherwise `"op"`.
+   * - `"auto"` (default): `"ic"` if any capacitor or inductor has an `ic`, otherwise `"op"`;
+   *   when the circuit has no DC solution (a current source charging a capacitor), `"ic"`.
    */
   initial?: "auto" | "op" | "ic";
   /**
@@ -181,20 +182,16 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
     (c) =>
       (c.type === "capacitor" || c.type === "inductor" || c.type === "opamp") && c.ic !== undefined,
   );
-  const initial =
-    options.initial === undefined || options.initial === "auto"
-      ? hasIc
-        ? "ic"
-        : "op"
-      : options.initial;
+  const auto = options.initial === undefined || options.initial === "auto";
+  const initial = auto ? (hasIc ? "ic" : "op") : options.initial;
 
   const times: number[] = [0];
   const xs: number[][] = [];
   let q0: number[]; // C·x at t = 0
-  if (initial === "op") {
-    const op = operatingPoint(system, { values: valuesAt(0) });
-    xs.push([...op.x]);
-    q0 = mulC(op.x);
+  const op = initial === "op" ? initialOperatingPoint(system, valuesAt(0), auto) : undefined;
+  if (op) {
+    xs.push([...op]);
+    q0 = mulC(op);
   } else {
     q0 = initialCharge(system);
     // Consistent x(0+): backward Euler with a vanishing step enforces C·x = q0 and the algebraic equations.
@@ -275,6 +272,26 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
     keep.map((i) => dxs[i] as number[]),
     (idx) => valuesAt(times[keep[idx] as number] as number),
   );
+}
+
+/**
+ * DC operating point used as initial state. In `"auto"` mode, a circuit with no DC
+ * solution (a current source charging a capacitor, the textbook integrator) starts
+ * from the `"ic"` state instead: `undefined` is returned.
+ */
+function initialOperatingPoint(
+  system: MnaSystem,
+  values: SourceValues,
+  auto: boolean,
+): number[] | undefined {
+  try {
+    return [...operatingPoint(system, { values }).x];
+  } catch (e) {
+    const inconsistent =
+      e instanceof ElecMapError && e.code === "SINGULAR_MATRIX" && e.details?.nodes !== undefined;
+    if (auto && inconsistent) return undefined;
+    throw e;
+  }
 }
 
 /** `C·x(0)` built from the capacitor voltages and inductor currents given by their `ic`. */
