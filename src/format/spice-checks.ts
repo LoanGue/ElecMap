@@ -69,6 +69,20 @@ export function checkElementTokens(
   }
 }
 
+/** Largest argument count of each waveform (`PWL` takes any number of pairs). */
+const WAVEFORM_ARITY: Readonly<Record<string, number>> = { SIN: 6, PULSE: 7, EXP: 6, STEP: 3 };
+
+/**
+ * Rejects a waveform written with more arguments than it takes.
+ *
+ * @throws {@link ElecMapError} `PARSE_ERROR`
+ */
+export function checkWaveformArity(name: string, args: readonly string[], line: number): void {
+  const max = WAVEFORM_ARITY[name];
+  if (max !== undefined && args.length > max)
+    reject(`${name} takes at most ${max} arguments, got ${args.length}`, line);
+}
+
 const directive = (l: SourceLine) => (l.text.split(" ")[0] as string).toLowerCase();
 
 /**

@@ -70,6 +70,7 @@ import {
   UNMODELLED_PARAMS,
   afterEndWarning,
   checkElementTokens,
+  checkWaveformArity,
   titleWarning,
 } from "./spice-checks";
 
@@ -187,6 +188,7 @@ function splitParams(ws: string[]): { positional: string[]; params: Map<string, 
 }
 
 function parseWaveform(name: string, args: string[], line: number): Waveform {
+  checkWaveformArity(name, args, line);
   const v = (k: number, what: string) => num(args[k], what, line);
   const opt = (k: number) =>
     args[k] === undefined ? undefined : num(args[k], `argument ${k + 1}`, line);
@@ -255,6 +257,9 @@ function parseSource(
       if (t.name === "AC") {
         comp.ac = acSpec(t.args, line);
       } else {
+        const prev = rest.slice(0, k).find((x) => x.kind === "group" && x.name !== "AC");
+        if (prev?.kind === "group")
+          fail(`${id}: more than one waveform (${t.name} after ${prev.name})`, line);
         comp.waveform = parseWaveform(t.name, t.args, line);
       }
       continue;

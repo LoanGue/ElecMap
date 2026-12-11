@@ -273,6 +273,21 @@ describe("parseSpice rejects ignored tokens (#167)", () => {
       "Line 1: R1: parameter TC ignored (not modelled)",
     ]);
   });
+
+  it("rejects waveforms with too many arguments", () => {
+    expect(error("V1 a 0 PULSE(0 1 0 1n 1n 1u 2u 5)").message).toBe(
+      "Line 1: PULSE takes at most 7 arguments, got 8",
+    );
+    expect(error("V1 a 0 SIN(0 1 1k 0 0 0 9)").message).toMatch(/SIN takes at most 6/);
+    expect(error("I1 a 0 EXP(0 1 0 1m 2m 1m 9)").message).toMatch(/EXP takes at most 6/);
+    expect(error("V1 a 0 STEP(0 1 1m 9)").message).toMatch(/STEP takes at most 3/);
+  });
+
+  it("rejects a second waveform on one source", () => {
+    expect(error("V1 a 0 SIN(0 1 1k) PULSE(0 1)").message).toBe(
+      "Line 1: V1: more than one waveform (PULSE after SIN)",
+    );
+  });
 });
 
 describe("toSpice", () => {
