@@ -5,10 +5,42 @@
  * @module
  */
 
+import { ElecMapError } from "../core/errors";
+
 /** A logical netlist line: comments stripped, continuations joined. */
 export interface SourceLine {
   text: string;
   line: number;
+}
+
+/** Parameters of an `X… OPAMP` line. */
+export const OPAMP_PARAMS: readonly string[] = ["GAIN", "GBW", "VSAT", "VPOS", "VNEG", "IC"];
+
+function reject(message: string, line: number): never {
+  throw new ElecMapError("PARSE_ERROR", `Line ${line}: ${message}`, { line });
+}
+
+/**
+ * Rejects the tokens an element does not take: positional words past the
+ * first `count`, and `KEY=value` parameters outside `accepted`.
+ *
+ * @throws {@link ElecMapError} `PARSE_ERROR`
+ */
+export function checkElementTokens(
+  element: { id: string; kind: string; line: number },
+  positional: readonly string[],
+  count: number,
+  params: ReadonlyMap<string, string>,
+  accepted: readonly string[],
+): void {
+  const { id, kind, line } = element;
+  const extra = positional[count];
+  if (extra !== undefined) reject(`${id}: unexpected "${extra}"`, line);
+  for (const key of params.keys()) {
+    if (accepted.includes(key)) continue;
+    const list = accepted.length > 0 ? accepted.join(", ") : "none";
+    reject(`${id}: unknown ${kind} parameter "${key}" (accepted: ${list})`, line);
+  }
 }
 
 const directive = (l: SourceLine) => (l.text.split(" ")[0] as string).toLowerCase();

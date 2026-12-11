@@ -65,7 +65,7 @@ import { formatExpression, parseExpression, renameProbes, resolveParameters } fr
 import { formatSpice, parseValue } from "./units";
 import { evaluate } from "./expression";
 import { GROUND_ALIASES } from "./validate";
-import { afterEndWarning, titleWarning } from "./spice-checks";
+import { OPAMP_PARAMS, afterEndWarning, checkElementTokens, titleWarning } from "./spice-checks";
 
 /** Options for {@link parseSpice}. */
 export interface SpiceParseOptions {
@@ -737,6 +737,7 @@ function parseElement(
       const model = p[p.length - 1]?.toUpperCase();
       if (model !== "OPAMP") fail(`${id}: unknown subcircuit "${p[p.length - 1] ?? ""}"`, line);
       if (p.length !== 4) fail(`${id}: OPAMP expects 3 nodes (in+ in- out)`, line);
+      checkElementTokens({ id, kind: "op-amp", line }, p, 4, params, OPAMP_PARAMS);
       const comp: ComponentJSON = {
         id,
         type: "opamp",

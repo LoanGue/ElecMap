@@ -217,6 +217,25 @@ describe("parseSpice warnings on silently dropped lines (#167)", () => {
   });
 });
 
+describe("parseSpice rejects ignored tokens (#167)", () => {
+  const error = (src: string) => {
+    try {
+      parseSpice(src, { titleLine: false });
+    } catch (e) {
+      return e as ElecMapError;
+    }
+    throw new Error("expected an error");
+  };
+
+  it("rejects unknown op-amp parameters and lists the accepted ones", () => {
+    const e = error("X1 in m out OPAMP GWB=1meg");
+    expect(e.code).toBe("PARSE_ERROR");
+    expect(e.message).toBe(
+      'Line 1: X1: unknown op-amp parameter "GWB" (accepted: GAIN, GBW, VSAT, VPOS, VNEG, IC)',
+    );
+  });
+});
+
 describe("toSpice", () => {
   it("round-trips through parseSpice", () => {
     const src = `.title Round trip
