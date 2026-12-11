@@ -1,76 +1,165 @@
 import { Complex } from "../math/complex";
-import { RealLU } from "../math/linear";
+import { PivotedQR } from "../math/qr";
+import { modelOf } from "../mna/models";
+import type { StampContext } from "../mna/models";
 import type { MnaSystem, SourceValues } from "../mna/system";
 
-/** Leak conductances of the two consistency solves, relative to each node's own conductance. */
-const LEAKS = [1e-9, 1e-12] as const;
+/** Relative size below which a stamped sum is rounding of the terms it adds up. */
+const CANCELLED = 8 * Number.EPSILON;
 
 /**
  * Nodes where a singular linear DC system `A·x = b` has no solution at all.
  *
- * Each node `i` gets a leak `ε·s[i]` to ground, where `s[i]` is the largest coefficient
- * of its row (its own conductance scale; `gmin` for a node with no conductance). Since
- * `(A + ε·S)·x = b` on the node rows, the residual of the original equations at node
- * `i` is exactly the leak current `ε·s[i]·x[i]`. When the singular system is consistent
- * (a node behind capacitors, an isolated loop), that current is proportional to ε and
- * vanishes with it. When it is not (current sources into a cut set with no DC path, an
- * inconsistent controlled-source loop), it tends to the part of the excitation that no
- * element of the circuit can carry, whatever ε is. So the system is solved with ε = 1e-9
- * and ε = 1e-12: a node is unbalanced when its leak current does not shrink with ε (it
- * keeps over 10 % of its size) and is not rounding noise: over 1e-9 of the leak current
- * driven through the same node by the magnitudes of every term of each row, taken
- * before they cancel: the source terms of `b` and the terms `A[i][j]·c[j]` of the finite
- * part `c` of the solution (so that `0.3m − 0.1m − 0.2m` stays balanced, whether the
- * currents come from independent or from controlled sources).
+ * Each block of {@link analyse} is tested on its own. The nodes returned are those the
+ * violated part of `b` (its projection on the left null space) loads: the whole cut set,
+ * or the nodes of the loop, including a node whose voltage controls a source in it.
  *
- * The leak is relative so that the test is scale-free: an absolute gmin is not far below
- * a 1e-15 S path (1e15 Ω) and is lost to rounding next to a 1 mS one.
- *
- * @param gmin the conductance scale of nodes with no conductance of their own
  * @param b the right-hand side
  * @param values the source values `b` was built from
  */
 export function unbalancedNodes(
   system: MnaSystem,
-  gmin: number,
   b: readonly number[],
   values: SourceValues,
 ): string[] {
-  const A = system.dcMatrix();
-  const scale = A.map((row) => row.reduce((m, v) => Math.max(m, Math.abs(v)), 0) || gmin);
-  const leak = (eps: number) =>
-    new RealLU(
-      A.map((row, i) =>
-        row.map((a, j) => (i === j && i < system.nodeCount ? a + eps * (scale[i] as number) : a)),
-      ),
-      0,
+  const loaded = new Set<number>();
+  for (const { index, left, t } of analyse(system, b, values)) {
+    if (t === undefined) continue;
+    const p = index.map((_, i) =>
+      left.reduce((s, q, k) => s + (t[k] as number) * (q[i] as number), 0),
     );
-  const [e0, e1] = LEAKS;
-  const x0 = leak(e0).solve(b);
-  const shrunk = leak(e1);
-  const x1 = shrunk.solve(b);
-  // x(ε) ≈ n/ε + c: c is the part that stays finite, without the null-space part that
-  // grows as 1/ε (and would mask an inconsistent circuit if it counted as rounding).
-  const c = x0.map((v, i) => (e0 * v - e1 * (x1[i] as number)) / (e0 - e1));
-  const terms = sourceTerms(system, values).map(
-    (t, i) => t + (A[i] as number[]).reduce((m, a, j) => m + Math.abs(a * (c[j] as number)), 0),
-  );
-  const noise = shrunk.solve(terms).map(Math.abs);
-  // Leak currents ε·s[i]·x[i]: s[i] cancels in each per-node comparison, ε does not.
-  return system.circuit.nodes.filter((_, i) => {
-    const kept = Math.abs(x1[i] as number);
-    return kept > 1e-9 * (noise[i] as number) && e1 * kept > 0.1 * e0 * Math.abs(x0[i] as number);
+    const node = (i: number) => (index[i] as number) < system.nodeCount;
+    const largest = Math.max(...p.filter((_, i) => node(i)).map(Math.abs));
+    p.forEach((v, i) => node(i) && Math.abs(v) > 1e-8 * largest && loaded.add(index[i] as number));
+  }
+  return system.circuit.nodes.filter((_, i) => loaded.has(i));
+}
+
+/** Analysis of one block of `A·x = b`; `t` is set only when the block has no solution. */
+interface Block {
+  /** Unknowns (and equations) of the block. */
+  index: number[];
+  /** Its QR, on columns scaled by `col`. */
+  qr: PivotedQR;
+  col: number[];
+  /** Basic solution of the block. */
+  x: number[];
+  /** Left null vectors of the block. */
+  left: number[][];
+  /** `qᵀ·r` for each left null vector, when it exceeds the rounding bound. */
+  t: number[] | undefined;
+}
+
+/**
+ * Splits `A·x = b` into the blocks of unknowns its non-zero entries connect (a floating
+ * island, the rest of the circuit…) and factorises each by a rank-revealing QR, columns
+ * scaled to 1 and rows sorted. That QR is backward stable row by row, not accurate: one
+ * step of iterative refinement makes its basic solution `x` accurate on the regular part.
+ *
+ * The left null vectors `q` (`qᵀ·A = 0`) are the combinations of equations whose
+ * left-hand sides cancel: a cut set with no DC path to ground, an inconsistent
+ * controlled-source loop. The block has a solution exactly when `qᵀ·b = 0` for each of
+ * them, tested on the residual `r = b − A·x`. Its entry `i` is the rounding of the `k[i]`
+ * terms row `i` adds up (its stamps and source terms), of magnitudes `m[i]` (the source
+ * terms and the `|A[i][j]·x[j]|`): `b` is inconsistent when `qᵀ·r` exceeds
+ * `4·ε·|q|ᵀ·(k·m)`, a bound that only depends on the rows `q` combines. Entries of `A`
+ * whose stamped terms cancel to rounding (`0.3 − 0.1 − 0.2` in three controlled-source
+ * gains) are zeroed first.
+ */
+function analyse(system: MnaSystem, b: readonly number[], values: SourceValues): Block[] {
+  const stamps = stampMagnitudes(system);
+  const sources = sourceTerms(system, values);
+  const A = withoutCancellations(system.dcMatrix(), stamps.magnitudes);
+  return blocks(A).map((index) => {
+    const sub = (M: readonly (readonly number[])[]) =>
+      index.map((i) => index.map((j) => (M[i] as number[])[j] as number));
+    const a = sub(A);
+    const rhs = index.map((i) => b[i] as number);
+    const col = columnScales(a);
+    const qr = new PivotedQR(a.map((r) => r.map((v, j) => v * (col[j] as number))));
+    const solve = (y: readonly number[]) => qr.solve(y).map((v, j) => v * (col[j] as number));
+    const residual = (x: readonly number[]) => rhs.map((v, i) => v - dot(a[i] as number[], x));
+    const x0 = solve(rhs);
+    const x = solve(residual(x0)).map((d, j) => d + (x0[j] as number));
+    const r = residual(x);
+    const magnitudes = sub(stamps.magnitudes);
+    const error = index.map(
+      (g, i) =>
+        ((stamps.count[g] as number) + (sources.count[g] as number)) *
+        ((sources.size[g] as number) + dot(magnitudes[i] as number[], x.map(Math.abs))),
+    );
+    const left = qr.leftNullSpace();
+    const t = left.map((q) => dot(q, r));
+    const bound = left.map((q) => 4 * Number.EPSILON * dot(q.map(Math.abs), error));
+    const consistent = Math.hypot(...t) <= Math.hypot(...bound);
+    return { index, qr, col, x, left, t: consistent ? undefined : t };
   });
 }
 
-/** Sum, per row, of the magnitudes of every source's contribution to the right-hand side. */
-function sourceTerms(system: MnaSystem, values: SourceValues): number[] {
-  const terms = new Array<number>(system.size).fill(0);
+/** Sets of unknowns connected by the non-zero entries of `A`, each in increasing order. */
+function blocks(A: readonly (readonly number[])[]): number[][] {
+  const parent = A.map((_, i) => i);
+  const root = (i: number): number =>
+    parent[i] === i ? i : (parent[i] = root(parent[i] as number));
+  A.forEach((row, i) => row.forEach((v, j) => v !== 0 && (parent[root(i)] = root(j))));
+  const sets = new Map<number, number[]>();
+  A.forEach((_, i) => sets.set(root(i), [...(sets.get(root(i)) ?? []), i]));
+  return [...sets.values()];
+}
+
+function dot(u: readonly number[], v: readonly number[]): number {
+  return u.reduce((s, a, i) => s + a * (v[i] as number), 0);
+}
+
+/** Power-of-two factors bringing the largest entry of each column into [0.5, 1). */
+function columnScales(A: readonly (readonly number[])[]): number[] {
+  return A.map((_, j) => {
+    const m = A.reduce((s, r) => Math.max(s, Math.abs(r[j] as number)), 0);
+    return m > 0 ? 2 ** -Math.min(1000, Math.max(-1000, Math.floor(Math.log2(m)) + 1)) : 1;
+  });
+}
+
+/** Zeroes the entries whose stamped terms cancel up to rounding (`0.3 − 0.1 − 0.2`). */
+function withoutCancellations(A: number[][], magnitudes: number[][]): number[][] {
+  return A.map((r, i) =>
+    r.map((a, j) =>
+      Math.abs(a) <= CANCELLED * ((magnitudes[i] as number[])[j] as number) ? 0 : a,
+    ),
+  );
+}
+
+/** Sum, per entry of `G`, of the magnitudes of every term stamped into it, and their count per row. */
+function stampMagnitudes(system: MnaSystem): { magnitudes: number[][]; count: number[] } {
+  const m = Array.from({ length: system.size }, () => new Array<number>(system.size).fill(0));
+  const count = new Array<number>(system.size).fill(0);
+  const ctx: StampContext = {
+    node: (name) => system.node(name),
+    branch: (id) => system.branch(id),
+    addG: (r, c, v) => {
+      if (r < 0 || c < 0) return;
+      (m[r] as number[])[c] = ((m[r] as number[])[c] as number) + Math.abs(v);
+      count[r] = (count[r] as number) + 1;
+    },
+    addC: () => undefined,
+    component: (id) => system.circuit.component(id),
+  };
+  for (const c of system.circuit.components) modelOf(c).stamp(c, ctx);
+  return { magnitudes: m, count };
+}
+
+/** Sum, per row, of the magnitudes of the sources' contributions to the right-hand side, and their count. */
+function sourceTerms(system: MnaSystem, values: SourceValues): { size: number[]; count: number[] } {
+  const size = new Array<number>(system.size).fill(0);
+  const count = new Array<number>(system.size).fill(0);
   for (const c of system.circuit.components) {
     if (Complex.from(values(c)).isZero()) continue;
     system
       .rhs((d) => (d === c ? values(d) : 0))
-      .forEach((v, i) => (terms[i] = (terms[i] as number) + v.abs()));
+      .forEach((v, i) => {
+        if (v.isZero()) return;
+        size[i] = (size[i] as number) + v.abs();
+        count[i] = (count[i] as number) + 1;
+      });
   }
-  return terms;
+  return { size, count };
 }

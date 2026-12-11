@@ -114,11 +114,7 @@ describe("DC operating point", () => {
   it.each([
     ["a current source into a capacitor", "I1 0 a 1m; C1 a 0 1u", ["a"]],
     ["two current sources in series", "I1 0 a 1m; I2 a b 2m; R1 b 0 1k", ["a"]],
-    [
-      "an inconsistent VCVS loop",
-      "V1 in 0 1; R1 in x 1k; R2 x out 1k; E1 out 0 x 0 2",
-      ["x", "out"],
-    ],
+    ["an inconsistent VCVS loop", "V1 in 0 1; R1 in x 1k; R2 x out 1k; E1 out 0 x 0 2", ["x"]],
     [
       "a net current into a floating island whose internal path is 1 TΩ",
       "V1 in 0 5; R0 in 0 1k; C1 in m 1u; I1 m n 1u; R1 m n 1t; I2 0 m 1n",
@@ -127,7 +123,7 @@ describe("DC operating point", () => {
     [
       "a net current into a floating island mixing 1 kΩ and 1e15 Ω",
       "V1 in 0 5; R0 in 0 1k; C1 in m 1u; I1 m n 1u; R1 m k 1k; R2 k n 1e15; I2 0 k 1n",
-      ["m", "k"],
+      ["m", "n", "k"],
     ],
     [
       "1 fA into a capacitor beside a 1 kV source",
