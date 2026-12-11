@@ -1,6 +1,10 @@
 /**
  * SPICE netlist parser and serialiser.
  *
+ * Node and element names are case-sensitive (`A` and `a` are two nodes), except
+ * the ground: `0`, and `gnd` in any case. Names that differ only by case raise a
+ * warning, since most SPICE simulators fold them together.
+ *
  * Supported subset (case-insensitive element letters and keywords):
  *
  * | Line | Component |
