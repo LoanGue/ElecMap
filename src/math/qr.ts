@@ -49,28 +49,36 @@ export class PivotedQR {
     this.qr = a;
     this.beta = new Float64Array(n);
     this.perm = Int32Array.from({ length: n }, (_, i) => i);
-    const norm = (j: number, from: number) => {
-      let s = 0;
-      for (let i = from; i < n; i++) s += ((a[i] as Float64Array)[j] as number) ** 2;
-      return Math.sqrt(s);
+    // Squared column norms below the current row, downdated after each reflection and
+    // recomputed once they have lost most of their value (cancellation).
+    const squares = new Float64Array(n);
+    for (const row of a)
+      for (let j = 0; j < n; j++) squares[j] = (squares[j] as number) + (row[j] as number) ** 2;
+    const exact = Float64Array.from(squares);
+    const recompute = (j: number, from: number) => {
+      let sum = 0;
+      for (let i = from; i < n; i++) sum += ((a[i] as Float64Array)[j] as number) ** 2;
+      squares[j] = exact[j] = sum;
     };
-    let largest = 0;
-    for (let j = 0; j < n; j++) largest = Math.max(largest, norm(j, 0));
-    const limit = tolerance * largest;
+    const limit = tolerance * Math.sqrt(Math.max(0, ...squares));
     let k = 0;
     for (; k < n; k++) {
       let p = k;
-      let best = norm(k, k);
-      for (let j = k + 1; j < n; j++) {
-        const v = norm(j, k);
-        if (v > best) [best, p] = [v, j];
-      }
+      for (let j = k + 1; j < n; j++) if ((squares[j] as number) > (squares[p] as number)) p = j;
+      const best = Math.sqrt(squares[p] as number);
       if (best <= limit || best === 0) break;
       if (p !== k) {
         for (const row of a) [row[k], row[p]] = [row[p] as number, row[k] as number];
         [this.perm[k], this.perm[p]] = [this.perm[p] as number, this.perm[k] as number];
+        [squares[k], squares[p]] = [squares[p] as number, squares[k] as number];
+        [exact[k], exact[p]] = [exact[p] as number, exact[k] as number];
       }
       this.reflect(k, best);
+      const top = a[k] as Float64Array;
+      for (let j = k + 1; j < n; j++) {
+        squares[j] = (squares[j] as number) - (top[j] as number) ** 2;
+        if ((squares[j] as number) <= 1e-4 * (exact[j] as number)) recompute(j, k + 1);
+      }
     }
     this.rank = k;
   }
@@ -87,16 +95,21 @@ export class PivotedQR {
       (a[i] as Float64Array)[k] = ((a[i] as Float64Array)[k] as number) / v0;
     this.beta[k] = -v0 / alpha;
     (a[k] as Float64Array)[k] = alpha;
-    for (let j = k + 1; j < n; j++) {
-      let s = (a[k] as Float64Array)[j] as number;
-      for (let i = k + 1; i < n; i++)
-        s += ((a[i] as Float64Array)[k] as number) * ((a[i] as Float64Array)[j] as number);
-      s *= this.beta[k] as number;
-      (a[k] as Float64Array)[j] = ((a[k] as Float64Array)[j] as number) - s;
-      for (let i = k + 1; i < n; i++) {
-        (a[i] as Float64Array)[j] =
-          ((a[i] as Float64Array)[j] as number) - s * ((a[i] as Float64Array)[k] as number);
-      }
+    // s = beta·(row k + Σ v_i·row i), then row i −= v_i·s, both row by row.
+    const s = Float64Array.from(a[k] as Float64Array);
+    for (let i = k + 1; i < n; i++) {
+      const row = a[i] as Float64Array;
+      const v = row[k] as number;
+      for (let j = k + 1; j < n; j++) s[j] = (s[j] as number) + v * (row[j] as number);
+    }
+    const beta = this.beta[k] as number;
+    for (let j = k + 1; j < n; j++) s[j] = (s[j] as number) * beta;
+    const top = a[k] as Float64Array;
+    for (let j = k + 1; j < n; j++) top[j] = (top[j] as number) - (s[j] as number);
+    for (let i = k + 1; i < n; i++) {
+      const row = a[i] as Float64Array;
+      const v = row[k] as number;
+      for (let j = k + 1; j < n; j++) row[j] = (row[j] as number) - v * (s[j] as number);
     }
   }
 
