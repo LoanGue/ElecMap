@@ -97,7 +97,8 @@ export class TransientResult {
  * `C·x'(t) + G·x(t) + f(x(t)) = b(t)`, where `f` is the current of the
  * non-linear devices (none for a linear circuit).
  *
- * The first step uses backward Euler, the following ones the chosen method; the last step ends exactly on
+ * The first step uses backward Euler (short Euler then trapezoidal sub-steps for
+ * `"trap"`), the following ones the chosen method; the last step ends exactly on
  * `tStop`. For a linear circuit each step matrix is factorised once; otherwise every
  * step is solved by Newton-Raphson, starting from the previous time point.
  *

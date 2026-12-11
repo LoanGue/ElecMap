@@ -214,6 +214,15 @@ describe("transient analysis", () => {
     }
   });
 
+  it("starts the trapezoidal method without losing the LC tank energy", () => {
+    const c = new ElecMap("C1 a 0 1u IC=1\nL1 a 0 1m");
+    const tr = c.transient({ tStop: 1e-3, tStep: 1e-5, method: "trap" });
+    const v = tr.voltage("a");
+    const iL = tr.current("L1");
+    const energy = (k: number) => 0.5e-6 * (v[k] as number) ** 2 + 0.5e-3 * (iL[k] as number) ** 2;
+    expect(energy(v.length - 1) / energy(0)).toBeCloseTo(1, 4);
+  });
+
   it("reports the floating nodes when a circuit without C or L has no DC solution", () => {
     const c = new ElecMap("I1 0 a 1m\nR1 b 0 1k\nI2 0 b 1m\nI3 a 0 2m");
     const expected = expect.objectContaining({

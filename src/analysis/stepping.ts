@@ -25,13 +25,23 @@ export type StepMethod = "gear2" | "trap" | "euler";
 
 /** Largest step ratio `hₙ₊₁/hₙ` for which variable-step BDF2 stays zero-stable (bound 1 + √2). */
 const MAX_BDF2_RATIO = 2;
+/**
+ * Fractions of the step reached by the sub-steps starting the trapezoidal method: a backward
+ * Euler sub-step to `10⁻³`, then trapezoidal sub-steps doubling up to `0.512`, then the rest.
+ */
+const TRAP_START = Array.from({ length: 10 }, (_, i) => 1e-3 * 2 ** i);
 
 /**
  * Integrates `dq(x)/dt + G·x (+ f(x)) = b(t)` from `x0` over the grid and returns `x` at
  * every time point. Each step uses its real length (`h` when it differs from it by
  * rounding only, so a regular grid reuses one factorisation).
  *
- * A start or restart takes a backward Euler step. `"gear2"` uses the variable-step BDF2 formula, and
+ * A start or restart takes a backward Euler step (`"gear2"`, `"euler"`). For `"trap"` it
+ * takes the sub-steps of {@link TRAP_START}, which are not stored: the Euler sub-step makes
+ * the state consistent after a discontinuity, and the short trapezoidal sub-steps resolve
+ * fast transients, which a trapezoidal step much longer than their time constant turns
+ * into ringing. A full Euler step would damp them too, but leaves an LC tank with only
+ * `1/(1 + (ω₀h)²)` of its energy. `"gear2"` uses the variable-step BDF2 formula, and
  * falls back to backward Euler when the step grows by more than {@link MAX_BDF2_RATIO}.
  */
 export function integrate(
@@ -78,7 +88,15 @@ export function integrate(
     const q = qs[k - 1] as number[];
     const start = k === 1 || (restart[k - 1] ?? false);
     let next: number[];
-    if (method === "trap" && !start) {
+    if (method === "trap" && start) {
+      let f = TRAP_START[0] as number;
+      next = euler(t0 + f * dt, f * dt, x, q);
+      for (const g of [...TRAP_START.slice(1), 1]) {
+        const tg = g === 1 ? t : t0 + g * dt;
+        next = trap(t0 + f * dt, tg, (g - f) * dt, next, model.charge(next));
+        f = g;
+      }
+    } else if (method === "trap") {
       next = trap(t0, t, dt, x, q);
     } else if (method === "gear2" && !start && dt <= MAX_BDF2_RATIO * dtPrev) {
       next = bdf2(t, dt, dt / dtPrev, x, q, qs[k - 2] as number[]);
