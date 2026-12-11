@@ -9,9 +9,11 @@ import type { RealMatrix } from "./linear";
  * `A` (`yᵀ·A ≈ 0`), and `P·[−R11⁻¹·R12; I]` its right null space.
  *
  * Rows are sorted by decreasing magnitude first: with column pivoting, this makes the
- * factorisation stable row by row (Cox and Higham, 1998), so a row of 1e-15 S
- * conductances keeps its own relative accuracy next to rows of 1 S. Columns are not
- * scaled: equilibrate them first if their units differ.
+ * factorisation backward stable row by row (Cox and Higham, 1998): the computed factors
+ * are exact for a matrix whose rows each carry a perturbation small relative to that
+ * row, so a row of 1e-15 S conductances is not swamped by rows of 1 S. The solution
+ * itself is not accurate row by row; one step of iterative refinement makes it so.
+ * Columns are not scaled: equilibrate them first if their units differ.
  */
 export class PivotedQR {
   /** Size of the system. */

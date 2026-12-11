@@ -96,6 +96,29 @@ C1 a 0 1u
 // throws ElecMapError SINGULAR_MATRIX, details: { nodes: ["a"] }
 ```
 
+`details.nodes` liste tous les nœuds de la coupe où entre le courant net, ici un îlot flottant dont les deux moitiés sont reliées par 1e15 Ω, et de même les nœuds d'une boucle de sources commandées incompatible :
+
+```ts
+new ElecMap(`
+V1 in 0 5
+R0 in 0 1k
+C1 in m 1u
+R1 m n 1k
+R2 n k 1e15
+I1 0 k 1n
+`).voltage("m");
+// throws ElecMapError SINGULAR_MATRIX, details: { nodes: ["m", "n", "k"] }
+
+new ElecMap(`
+R1 a 0 1
+G1 0 a b 0 1
+G2 b 0 a 0 1
+G3 0 b b 0 1
+I1 0 a 1m
+`).voltage("a");
+// throws ElecMapError SINGULAR_MATRIX, details: { nodes: ["a", "b"] }
+```
+
 ### Solution AC à une fréquence
 
 ```ts
