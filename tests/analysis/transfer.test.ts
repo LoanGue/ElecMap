@@ -128,6 +128,24 @@ describe("transfer functions from circuits", () => {
     expect(H.toLatex()).toBe("0.5");
   });
 
+  it("handles repeated poles from identical stages (#159)", () => {
+    for (const n of [2, 3, 4, 5]) {
+      let net = "V1 in 0 AC 1\n";
+      for (let k = 1; k <= n; k++) net += `R${k} in a${k} 1k\nC${k} a${k} 0 1u\n`;
+      const h = new ElecMap(net).transferFunction("a1");
+      expect(h.order).toBe(1);
+      expect(h.magnitude(0)).toBeCloseTo(1, 12);
+    }
+    const stage = (k: number, i: string, o: string) =>
+      `R${k}a ${i} a${k} 10k\nR${k}b a${k} b${k} 10k\nC${k}a a${k} ${o} 22.5n\nC${k}b b${k} 0 11.25n\nX${k} b${k} ${o} ${o} OPAMP\n`;
+    const lr4 = new ElecMap("V1 in 0 AC 1\n" + stage(1, "in", "o1") + stage(2, "o1", "o2"));
+    expect(lr4.transferFunction("o2").poles()).toHaveLength(4);
+    let ladder = "V1 in 0 AC 1\n";
+    for (let k = 1; k <= 8; k++)
+      ladder += `R${k} ${k === 1 ? "in" : `n${k - 1}`} n${k} 1k\nC${k} n${k} 0 1u\n`;
+    expect(new ElecMap(ladder).transferFunction("n8").order).toBe(8);
+  });
+
   it("uses currents, node pairs and current-source inputs", () => {
     const c = new ElecMap("I1 0 a AC 1\nR1 a b 1k\nC1 b 0 1u\nV2 x 0 0\nR2 x 0 1");
     expect(c.transferFunction("a").meta.input).toBe("I1"); // the only AC source
