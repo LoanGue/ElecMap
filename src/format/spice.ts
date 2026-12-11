@@ -72,6 +72,7 @@ import {
   OPAMP_PARAMS,
   UNMODELLED_PARAMS,
   afterEndWarning,
+  caseWarnings,
   checkElementTokens,
   checkWaveformArity,
   titleWarning,
@@ -1069,6 +1070,7 @@ export function parseSpice(source: string, options: SpiceParseOptions = {}): Spi
   expand(elements, scope, ctx, circuit.components);
   const trailing = afterEndWarning(top, all);
   if (trailing) warnings.push(trailing);
+  warnings.push(...caseWarnings(circuit.components, ctx.isGround));
   return { circuit, warnings };
 }
 

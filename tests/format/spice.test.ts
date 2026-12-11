@@ -297,6 +297,15 @@ describe("parseSpice name case (#167)", () => {
       { id: "X1.R1", type: "resistor", nodes: ["n", "Gnd"], value: 1000 },
     ]);
   });
+
+  it("warns about node names and part ids that differ only by case", () => {
+    const r = parseSpice("V1 A 0 1\nR1 A a 1k\nr1 a GND 2k\nR3 a gnd 3k", { titleLine: false });
+    expect(r.circuit.components).toHaveLength(4);
+    expect(r.warnings).toEqual([
+      'nodes "A" and "a" differ only by case; names are case-sensitive',
+      'parts "R1" and "r1" differ only by case; names are case-sensitive',
+    ]);
+  });
 });
 
 describe("toSpice", () => {

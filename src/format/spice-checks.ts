@@ -6,6 +6,7 @@
  */
 
 import { ElecMapError } from "../core/errors";
+import type { ComponentJSON, NodeName } from "./types";
 
 /** A logical netlist line: comments stripped, continuations joined. */
 export interface SourceLine {
@@ -135,4 +136,43 @@ export function titleWarning(first: SourceLine, error: unknown): string | undefi
     "",
   );
   return `Line ${first.line}: taken as the title; as an element it fails: ${reason}`;
+}
+
+/** Groups of distinct names that differ only by case, in first-seen order. */
+function caseClashes(names: readonly string[], skip: (name: string) => boolean): string[][] {
+  const groups = new Map<string, Set<string>>();
+  for (const name of names) {
+    const key = name.toLowerCase();
+    groups.set(key, (groups.get(key) ?? new Set<string>()).add(name));
+  }
+  return [...groups.values()].filter((g) => g.size > 1 && ![...g].every(skip)).map((g) => [...g]);
+}
+
+function listed(names: readonly string[]): string {
+  const quoted = names.map((n) => `"${n}"`);
+  return `${quoted.slice(0, -1).join(", ")} and ${quoted[quoted.length - 1] as string}`;
+}
+
+/**
+ * Warnings for node names and part ids that differ only by case (`A` / `a`,
+ * `R1` / `r1`): names are case-sensitive, unlike in most SPICE simulators.
+ * Spellings of the ground (`gnd`, `GND`…) are one node and raise none.
+ */
+export function caseWarnings(
+  components: readonly ComponentJSON[],
+  isGround: (n: NodeName) => boolean,
+): string[] {
+  const nodes = components.flatMap((c) => [
+    ...("nodes" in c ? c.nodes : []),
+    ...("control" in c ? c.control : []),
+  ]);
+  const say = (what: string) => (group: string[]) =>
+    `${what} ${listed(group)} differ only by case; names are case-sensitive`;
+  return [
+    ...caseClashes(nodes, isGround).map(say("nodes")),
+    ...caseClashes(
+      components.map((c) => c.id),
+      () => false,
+    ).map(say("parts")),
+  ];
 }
