@@ -84,11 +84,31 @@ describe("DC operating point", () => {
     expect(op.voltage("n", "m")).toBeCloseTo(1, 6);
   });
 
+  it.each(["1e15", "1e18"])("keeps a floating island whose only internal path is %s ohms", (r) => {
+    const net = ["V1 in 0 5", "R0 in 0 1k", "C1 in m 1u", "I1 m n 1u", `R1 m n ${r}`];
+    const op = new ElecMap(net.join(String.fromCharCode(10))).operatingPoint();
+    expect(op.gminUsed).toBe(true);
+    expect(op.voltage("n", "m")).toBeGreaterThan(0);
+  });
+
   it("treats current sources that cancel up to rounding as balanced", () => {
     const op = new ElecMap(`I1 0 a 0.3m\nI2 a 0 0.1m\nI3 a 0 0.2m\nC1 a 0 1u`).operatingPoint();
     expect(op.gminUsed).toBe(true);
     expect(Math.abs(op.voltage("a"))).toBeLessThan(1e-6);
   });
+
+  it.each([
+    ["sources", "V1 a 0 0.3; V2 b 0 0.1; V3 c 0 0.2; G1 0 m a 0 1; G2 m 0 b 0 1; G3 m 0 c 0 1"],
+    ["gains", "V1 a 0 1; V2 b 0 1; V3 c 0 1; G1 0 m a 0 0.3; G2 m 0 b 0 0.1; G3 m 0 c 0 0.2"],
+  ])(
+    "treats controlled-source currents that cancel up to rounding in their %s as balanced",
+    (_, net) => {
+      const lines = [...net.split("; "), "C1 m 0 1u"];
+      const op = new ElecMap(lines.join(String.fromCharCode(10))).operatingPoint();
+      expect(op.gminUsed).toBe(true);
+      expect(Math.abs(op.voltage("m"))).toBeLessThan(1e-3);
+    },
+  );
 
   it.each([
     ["a current source into a capacitor", "I1 0 a 1m; C1 a 0 1u", ["a"]],
@@ -97,6 +117,21 @@ describe("DC operating point", () => {
       "an inconsistent VCVS loop",
       "V1 in 0 1; R1 in x 1k; R2 x out 1k; E1 out 0 x 0 2",
       ["x", "out"],
+    ],
+    [
+      "a net current into a floating island whose internal path is 1 TΩ",
+      "V1 in 0 5; R0 in 0 1k; C1 in m 1u; I1 m n 1u; R1 m n 1t; I2 0 m 1n",
+      ["m", "n"],
+    ],
+    [
+      "a net current into a floating island mixing 1 kΩ and 1e15 Ω",
+      "V1 in 0 5; R0 in 0 1k; C1 in m 1u; I1 m n 1u; R1 m k 1k; R2 k n 1e15; I2 0 k 1n",
+      ["m", "k"],
+    ],
+    [
+      "1 fA into a capacitor beside a 1 kV source",
+      "V1 x 0 1k; R1 x 0 1; I1 0 a 1f; C1 a 0 1u",
+      ["a"],
     ],
   ])("rejects %s instead of returning a gmin value", (_, net, nodes) => {
     const c = new ElecMap(net.split("; ").join(String.fromCharCode(10)));
