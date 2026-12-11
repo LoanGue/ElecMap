@@ -24,7 +24,7 @@ const regular = (h: number, n: number): TimeGrid => {
 
 describe("step integration", () => {
   it("factorises one matrix per step length on a regular grid", () => {
-    const expected = { euler: 1, gear2: 2, trap: 12 }; // trap: 11 start sub-steps + the regular step
+    const expected = { euler: 1, gear2: 12, trap: 12 }; // 11 start sub-steps + the regular step
     for (const method of ["euler", "gear2", "trap"] as StepMethod[]) {
       const { model, keys } = decay();
       const grid = regular(0.1, 1000);
@@ -35,12 +35,21 @@ describe("step integration", () => {
     }
   });
 
-  it("falls back to Euler after a restart or a step growing more than twice", () => {
-    const { model, keys } = decay();
-    const grid: TimeGrid = { times: [0, 1, 2, 3, 3.5, 5], restart: [false, true, false, false] };
-    integrate(model, "gear2", grid, [1], [1], 1);
-    // Euler 0→1 and 1→2 (restart), BDF2 2→3 (ω = 1) and 3→3.5 (ω = 0.5), Euler 3.5→5 (ω = 3).
-    expect([...keys]).toEqual(["1 1", "1.5 1", `${(1 + 1) / (1.5 * 0.5)} 1`, `${1 / 1.5} 1`]);
+  it("restarts with sub-steps and falls back to Euler on a step growing more than twice", () => {
+    const run = (restart: boolean[]) => {
+      const { model, keys } = decay();
+      integrate(model, "gear2", { times: [0, 1, 3, 4, 4.5, 6], restart }, [1], [1], 1);
+      return keys;
+    };
+    const restarted = run([false, true, false, false, false]);
+    const plain = run([false, false, false, false, false]);
+    // The restart 1→3 opens with an Euler sub-step of 10⁻³·2; without it BDF2 takes ω = 2.
+    expect(restarted.has("500 1")).toBe(true);
+    expect(plain.has("500 1")).toBe(false);
+    expect(plain.has(`${(1 + 4) / (3 * 2)} 1`)).toBe(true);
+    // 4.5→6 has ω = 3: Euler, not BDF2.
+    expect(plain.has(`${1 / 1.5} 1`)).toBe(true);
+    expect(plain.has(`${(1 + 6) / (4 * 1.5)} 1`)).toBe(false);
   });
 
   it("differentiates with variable steps, first order after a restart", () => {

@@ -6,7 +6,8 @@ import type { MnaSystem, SourceValues } from "../mna/system";
 import { operatingPoint } from "./dc";
 import { newtonSolve } from "./newton";
 import { derivatives, integrate } from "./stepping";
-import type { Solve, StepModel, TimeGrid } from "./stepping";
+import type { Solve, StepModel } from "./stepping";
+import { breakpoints, checkPoints, timeGrid } from "./breakpoints";
 import type { DeviceStates } from "./newton";
 import type { Signal, WaveformContext } from "./waveforms";
 import { signalValue, sourceSignal } from "./waveforms";
@@ -115,7 +116,7 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
   }
   // A last step shorter than 10⁻⁶·h is merged into the previous one.
   const steps = Math.ceil(tStop / h - 1e-6);
-  if (steps > 1e7) throw new ElecMapError("INVALID_ARGUMENT", `Too many time steps (${steps})`);
+  checkPoints(steps);
   const method = options.method ?? "gear2";
   const ctx: WaveformContext = { tStep: h, tStop };
   const n = system.size;
@@ -226,16 +227,21 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
     solver: (a, alpha) => {
       const key = `${a} ${alpha}`;
       let s = solvers.get(key);
-      if (!s) solvers.set(key, (s = solver(combine(a, alpha), a)));
+      if (!s) {
+        // Bounded: breakpoints off the grid give many step lengths, each with its own matrix.
+        if (solvers.size >= 64) solvers.clear();
+        solvers.set(key, (s = solver(combine(a, alpha), a)));
+      }
       return s;
     },
     charge: mulC,
     mulG,
     rhsAt,
   };
-  // Regular grid; the last point is tStop itself, reached by a shorter step if needed.
-  const times = Array.from({ length: steps + 1 }, (_, k) => (k === steps ? tStop : k * h));
-  const grid: TimeGrid = { times, restart: times.map(() => false) };
+  // Regular grid ending on tStop, plus the corners of the source waveforms.
+  const breaks = [...signals.values()].flatMap((s) => breakpoints(s, ctx));
+  const grid = timeGrid(h, tStop, steps, breaks);
+  const times = grid.times;
   const xs = integrate(model, method, grid, x0, q0, h);
   const dxs = derivatives(xs, grid, new Array<number>(n).fill(initial === "op" ? 0 : NaN));
   if (initial !== "op" && dxs.length > 1) dxs[0] = [...(dxs[1] as number[])];

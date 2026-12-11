@@ -133,6 +133,23 @@ C1 a 0 1u
 integrator.transient({ tStep: 1e-4, tStop: 1e-3 }).voltage("a").at(-1); // 1 V : rampe de 1 V/ms depuis 0
 ```
 
+### Points de rupture des sources
+
+Les coins des sources `PULSE`, `PWL`, `STEP`, `SIN` et `EXP` sont ajoutés aux instants calculés, et l'intégration redémarre après chacun d'eux : un front situé entre deux points de la grille n'est ni sauté ni décalé. Une impulsion plus étroite que le pas reste visible :
+
+```ts
+const narrow = new ElecMap(`
+V1 in 0 PULSE(0 5 0.25u 1n 1n 0.5u 10u)
+R1 in out 1k
+C1 out 0 1n
+`);
+const n = narrow.transient({ tStop: 3e-6, tStep: 1e-6 });
+n.time.length; // 8 : les quatre coins de l'impulsion entre 0, 1, 2 et 3 µs
+Math.max(...n.voltage("out")).toFixed(2); // "1.98" : 5·(1 − e^−0,5) à la fin de l'impulsion
+```
+
+Une source donnée comme fonction du temps dans `inputs` n'a pas de coins connus : ses sauts ne sont vus que lorsqu'ils tombent sur la grille.
+
 ## Saturation d'un AOP : un trigger de Schmitt
 
 `VSAT=v` (ou `VPOS=v VNEG=v`) borne la sortie d'un AOP : elle sature progressivement entre les rails, un élément non linéaire résolu par Newton-Raphson. Dans un trigger de Schmitt inverseur, la réaction positive `R1`, `R2` place les seuils à `±VSAT·R1/(R1 + R2) = ±7,5 V` :
