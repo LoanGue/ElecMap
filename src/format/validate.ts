@@ -36,8 +36,16 @@ export interface ValidationIssue {
   node?: NodeName;
 }
 
-/** Node names always treated as ground, in addition to the configured ground name. */
+/**
+ * Node names always treated as ground, in addition to the configured ground name.
+ * `gnd` is matched in any case (`Gnd`, `gNd`…), not only the two spellings listed.
+ */
 export const GROUND_ALIASES: readonly string[] = ["0", "gnd", "GND"];
+
+/** True for a name always treated as ground: `0`, or `gnd` in any case. */
+export function isGroundAlias(name: NodeName): boolean {
+  return name === "0" || name.toLowerCase() === "gnd";
+}
 
 class UnionFind {
   private readonly parent = new Map<string, string>();
@@ -238,7 +246,7 @@ function terminals(c: ComponentJSON): NodeName[] {
 
 /**
  * Validates a circuit document and returns every issue found (errors and warnings).
- * Ground aliases (`0`, `gnd`, `GND`) are recognised; pass `ground` to use another name.
+ * Ground aliases (`0`, and `gnd` in any case) are recognised; pass `ground` to use another name.
  */
 export function validateCircuit(input: unknown, ground = "0"): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
@@ -259,7 +267,7 @@ export function validateCircuit(input: unknown, ground = "0"): ValidationIssue[]
   }
   if (issues.some((i) => i.severity === "error")) return issues;
 
-  const isGround = (n: NodeName) => n === ground || GROUND_ALIASES.includes(n);
+  const isGround = (n: NodeName) => n === ground || isGroundAlias(n);
   const g = (n: NodeName) => (isGround(n) ? ground : n);
 
   // Unique ids.

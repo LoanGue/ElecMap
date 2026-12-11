@@ -28,6 +28,14 @@ describe("compile", () => {
     expect(compile(RC).component("C1")).toMatchObject({ nodes: ["out", "0"] });
   });
 
+  it("treats gnd in any case as ground", () => {
+    const c = compile("V1 a Gnd 1\nR1 a gNd 1k");
+    expect(c.nodes).toEqual(["a"]);
+    expect(c.component("R1")).toMatchObject({ nodes: ["a", "0"] });
+    expect(c.isGround("GnD")).toBe(true);
+    expect(c.isGround("gnd1")).toBe(false);
+  });
+
   it("compiles JSON text and objects identically", () => {
     const json = compile(RC).toJSON();
     expect(compile(JSON.stringify(json)).toJSON()).toEqual(json);

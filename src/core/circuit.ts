@@ -5,12 +5,12 @@ import type { SpiceParseOptions } from "../format/spice";
 import { toSpice } from "../format/spice";
 import type { CircuitJSON, ComponentJSON, NodeName } from "../format/types";
 import { FORMAT_VERSION } from "../format/types";
-import { GROUND_ALIASES, validateCircuit } from "../format/validate";
+import { isGroundAlias, validateCircuit } from "../format/validate";
 import type { ValidationIssue } from "../format/validate";
 
 /** Options for {@link compile}. */
 export interface CompileOptions {
-  /** Ground node name (default: the document's `ground`, else `"0"`). `gnd`/`GND` are aliases. */
+  /** Ground node name (default: the document's `ground`, else `"0"`). `gnd` in any case is an alias. */
   ground?: NodeName;
   /** SPICE parser options (only used for netlist input). */
   spice?: Omit<SpiceParseOptions, "ground">;
@@ -62,7 +62,7 @@ export class CompiledCircuit {
   /** @internal Use {@link compile}. */
   constructor(document: CircuitJSON, warnings: ValidationIssue[], parserWarnings: string[] = []) {
     const ground = document.ground ?? "0";
-    const g = (n: NodeName) => (n === ground || GROUND_ALIASES.includes(n) ? ground : n);
+    const g = (n: NodeName) => (n === ground || isGroundAlias(n) ? ground : n);
     const normalised = deepCopy(document);
     normalised.ground = ground;
     const index = new Map<NodeName, number>();
@@ -111,7 +111,7 @@ export class CompiledCircuit {
 
   /** True if the name designates the ground node. */
   isGround(name: NodeName): boolean {
-    return name === this.ground || GROUND_ALIASES.includes(name);
+    return name === this.ground || isGroundAlias(name);
   }
 
   /**
