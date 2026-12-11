@@ -67,7 +67,7 @@ import { FORMAT_VERSION } from "./types";
 import { formatExpression, parseExpression, renameProbes, resolveParameters } from "./expression";
 import { formatSpice, parseValue } from "./units";
 import { evaluate } from "./expression";
-import { GROUND_ALIASES } from "./validate";
+import { isGroundAlias } from "./validate";
 import {
   OPAMP_PARAMS,
   UNMODELLED_PARAMS,
@@ -85,7 +85,8 @@ export interface SpiceParseOptions {
    * a title that starts like an element (`V1 …`) adds a warning with the parse error.
    */
   titleLine?: boolean | "auto";
-  /** Ground node name (default `"0"`). `gnd` / `GND` are always aliases of the ground. */
+  /** Ground node name (default `"0"`). `gnd` in any case (`GND`, `Gnd`…) is always
+   * an alias of the ground. */
   ground?: NodeName;
 }
 
@@ -1035,7 +1036,7 @@ export function parseSpice(source: string, options: SpiceParseOptions = {}): Spi
     models,
     subckts,
     globals,
-    isGround: (n) => n === ground || GROUND_ALIASES.includes(n),
+    isGround: (n) => n === ground || isGroundAlias(n),
     warnings,
   };
   const first = top[0];

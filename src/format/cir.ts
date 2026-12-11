@@ -19,7 +19,7 @@ import { componentToSpice, FAMILY_PARAMS } from "./spice";
 import type { Family } from "./spice";
 import { formatSpice } from "./units";
 import type { CircuitJSON, ComponentJSON, NodeName } from "./types";
-import { GROUND_ALIASES } from "./validate";
+import { isGroundAlias } from "./validate";
 
 /** Options of {@link toCir}. */
 export interface CirOptions {
@@ -118,7 +118,7 @@ export function portableCircuit(circuit: CircuitJSON, options: CirOptions = {}):
 
   const nodes = new Map<NodeName, string>();
   const node = (n: NodeName): string => {
-    if (n === ground || GROUND_ALIASES.includes(n)) return "0";
+    if (n === ground || isGroundAlias(n)) return "0";
     let m = nodes.get(n);
     if (m === undefined) {
       m = unique("node", clean(n) || "n");

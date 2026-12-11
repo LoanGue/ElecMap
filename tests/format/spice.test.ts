@@ -290,6 +290,15 @@ describe("parseSpice rejects ignored tokens (#167)", () => {
   });
 });
 
+describe("parseSpice name case (#167)", () => {
+  it("keeps gnd in any case global inside a subcircuit", () => {
+    const c = parse(".subckt S a\nR1 a Gnd 1k\n.ends\nX1 n S");
+    expect(c.components).toEqual([
+      { id: "X1.R1", type: "resistor", nodes: ["n", "Gnd"], value: 1000 },
+    ]);
+  });
+});
+
 describe("toSpice", () => {
   it("round-trips through parseSpice", () => {
     const src = `.title Round trip

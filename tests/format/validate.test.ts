@@ -14,6 +14,17 @@ describe("validateCircuit", () => {
     expect(issues("V1 in gnd 1\nR1 in GND 1k")).toEqual([]);
   });
 
+  it("accepts gnd in any case as ground in a JSON document", () => {
+    const doc = {
+      version: 1,
+      components: [
+        { id: "V1", type: "vsource", nodes: ["in", "Gnd"], dc: 1 },
+        { id: "R1", type: "resistor", nodes: ["in", "gNd"], value: 1000 },
+      ],
+    };
+    expect(validateCircuit(doc)).toEqual([]);
+  });
+
   it("rejects malformed documents", () => {
     expect(validateCircuit(null)[0]?.code).toBe("MALFORMED");
     expect(validateCircuit({ components: [] })[0]?.code).toBe("EMPTY_CIRCUIT");
