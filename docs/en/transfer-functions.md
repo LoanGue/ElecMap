@@ -169,6 +169,23 @@ rlc.timeConstants(); // [0.001]   (s, 1/|Re p|)
 rlc.order; // 2
 ```
 
+### Widely spread poles
+
+Coefficients many decades apart are kept. This RLC has `Q = 1e-9`: its poles sit 18 decades apart, and the function stays second order.
+
+```ts
+const overdamped = new ElecMap(`
+V1 in 0 AC 1
+L1 in a 1meg
+C1 a out 1
+R1 out 0 1t
+`).transferFunction("out");
+
+overdamped.order; // 2
+overdamped.poles().map(String); // ["-1.00000006828e-12", "-999999.956831"]   (rad/s)
+overdamped.qFactor(); // 1.0000000557e-9
+```
+
 ### Positive feedback warning
 
 An ideal op-amp has no dynamics, so the transfer function of a circuit in positive feedback looks stable: this Schmitt trigger gives `H = 2`. `transferWarnings` (same arguments as `transferFunction`) computes the same function with each ideal op-amp as `GAIN=1e5 GBW=1e6`, and returns a `POSITIVE_FEEDBACK` warning when it has right-half-plane poles. The playground's Transfer panel shows it.

@@ -61,8 +61,8 @@ Expanding a polynomial determinant directly loses accuracy in floating point whe
 
 1. picks a **frequency scale** `σ` (geometric mean of the static/dynamic entry ratios, refined from the poles of a first pass);
 2. **samples** `D` and `N` at `m = n + 1` points `s = σ·e^{iθₖ}` on a circle, each sample being one complex LU factorisation (determinant + solve);
-3. recovers the coefficients with a **discrete Fourier transform**, which is perfectly conditioned on the unit circle, then rescales `p = s/σ`;
-4. **cancels** pole/zero pairs that coincide (modes that the input cannot excite or the output cannot see), so `order` is the true order;
+3. recovers the coefficients with a **discrete Fourier transform**, which is perfectly conditioned on the unit circle, then rescales `p = s/σ`. The exact coefficients are real, so the largest imaginary part the transform returns measures the rounding noise of this interpolation; a coefficient at most `1000×` that noise (or `1000·ε` times the sum of the coefficients) is set to zero. Noise is removed whatever the conditioning of the circuit; a genuine term survives as long as it stands above that noise. A term lost in the noise of one circle (poles very far apart) is recovered by **probing**: two extra circles twelve decades beyond the smallest and largest roots found reveal any root outside that range, `σ` moves to the geometric mean of the whole range, and the interpolation is redone on that single circle. Coefficients always come from one circle, because each LU pass carries its own small scale error, common to `D` and `N`; poles a spread `S` apart are thus resolved to about `ε·√S` (`2e-5` relative for `S = 1e22`);
+4. **cancels** pole/zero pairs that coincide to `1e-6` relative to their magnitude (modes that the input cannot excite or the output cannot see), so `order` is the true order, and a pole far below the scale is not mistaken for a zero at the origin;
 5. normalises the denominator to `1 + a₁s + …`.
 
 Poles and zeros come from the Aberth–Ehrlich solver. Cutoff frequencies are found by bisection in log-frequency on `|H| = ref/√2`, the peak by golden-section search.
