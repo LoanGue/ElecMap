@@ -66,8 +66,30 @@ Runnable with `npx tsx examples/<name>.ts` (all of them run in CI):
 - [Input formats](./docs/en/format.md): netlist syntax, JSON document, validation codes.
 - [Component catalogue](./docs/en/components.md): ports, fields, sign conventions.
 - [Algorithms](./docs/en/algorithms.md): MNA, transfer functions, transient, layout, symbolic engine.
-- [Playground](https://loangue.github.io/ElecMap/playground/): write a netlist, or draw the circuit with blocks (the netlist is generated from the drawing), in the browser and see its schematic, operating point, transfer function, Bode plot, transient response and impedance; the link of the **Share** button reproduces the circuit and the view. `npm run playground` serves it locally.
+- [Playground](https://loangue.github.io/ElecMap/playground/): a schematic editor in the browser, with the netlist beside it and the operating point, transfer function, Bode plot, transient response and impedance of the circuit (see [Playground](#playground) below). `npm run playground` serves it locally.
 - [Documentation site](https://loangue.github.io/ElecMap/): guides with runnable examples and the full API reference, also [in French](https://loangue.github.io/ElecMap/fr/). It is rebuilt on every push to `main`; `npm run docs` builds it locally into `docs/api` (sources in `docs/en`, `docs/fr` and `docs/site`).
+
+## Playground
+
+The [playground](https://loangue.github.io/ElecMap/playground/) opens on a canvas schematic editor: parts are placed, wired and moved by hand on the drawing. The **Netlist** pane beside it holds the same circuit as text, and both stay in step:
+
+- Typing in the pane rebuilds the drawing. A change of values only (`R1 in out 1k` to `R1 in out 2k2`) keeps the hand layout. Loading an example is a single undo step.
+- When the pane loses focus, it shows the netlist generated from the drawing, unless the typed text holds cards the drawing does not keep (`.tran`, `.ic`, `.param`): then the text stays as typed. When the generated netlist takes over, comments typed in the pane go away.
+- A netlist the drawing cannot represent shows a note naming the parts, without blocking anything: the analyses run on the typed text, and the canvas stays greyed on its last drawing and ignores zoom and pan until the text can be drawn again.
+- The analysis panels use the display names of the drawing (`R₁`, `C₂`).
+- The **Share** link carries the netlist, the analysis settings and, once it differs from the automatic layout, the drawing itself. A shared drawing next to a text it cannot represent still shows the note.
+
+For instance, this text typed in the pane draws an RC filter, and its `.tran` card keeps the text as typed when the pane loses focus:
+
+```
+* RC low-pass
+V1 in 0 AC 1
+R1 in out 1k
+C1 out 0 100n
+.tran 5m
+```
+
+Without the `.tran` line, the pane shows the netlist of the drawing instead, which starts with `* Drawn in the ElecMap playground`. A MOSFET with a separate bulk node (`M1 d g 0 sub NMOS …`) cannot be drawn, since the drawing ties the bulk to the source; the note reads `The drawing cannot show M1: the analyses run on the netlist text.`
 
 ## Circuit input
 
