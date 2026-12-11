@@ -145,7 +145,7 @@ C1 out 0 1n
 `);
 const n = narrow.transient({ tStop: 3e-6, tStep: 1e-6 });
 n.time.length; // 8 : les quatre coins de l'impulsion entre 0, 1, 2 et 3 µs
-Math.max(...n.voltage("out")).toFixed(2); // "1.98" : 5·(1 − e^−0,5) à la fin de l'impulsion
+Math.max(...n.voltage("out")).toFixed(2); // "1.98" : proche de 5·(1 − e^−0,5) = 1,97 à la fin de l'impulsion
 ```
 
 Une source donnée comme fonction du temps dans `inputs` n'a pas de coins connus : ses sauts ne sont vus que lorsqu'ils tombent sur la grille.
