@@ -158,6 +158,40 @@ S2 a b off
 });
 
 describe("parseSpice warnings on silently dropped lines (#167)", () => {
+  it("warns when a first line that starts like an element becomes the title", () => {
+    const r = parseSpice("V1 a 0 SIN(0 1 1k\nR1 a 0 1k");
+    expect(r.circuit.title).toBe("V1 a 0 SIN(0 1 1k");
+    expect(r.warnings).toEqual([
+      'Line 1: taken as the title; as an element it fails: missing ")" after SIN',
+    ]);
+    expect(parseSpice("V1 a 0 PWL(0 0 1m)\nR1 a 0 1k").warnings).toEqual([
+      "Line 1: taken as the title; as an element it fails: PWL needs time/value pairs",
+    ]);
+    expect(parseSpice("Vin in 0 SIN (0 1\nR1 a 0 1k").warnings).toHaveLength(1);
+    expect(parseSpice("Cin in 0 1u IC=x\nR1 a 0 1k").warnings).toHaveLength(1);
+  });
+
+  it("keeps plain titles without a warning", () => {
+    const titles = [
+      "RC low-pass filter",
+      "Common emitter amplifier",
+      "Voltage divider",
+      "Inverting amplifier with gain 10",
+      "Diode clipper (1N4148)",
+      "LM741 inverting amplifier",
+      "R2R DAC",
+      "Filter with fc=1kHz",
+      "Bridge 1 2 3",
+      "BC547 amplifier",
+      "IRF540 switch",
+    ];
+    for (const t of titles) {
+      const r = parseSpice(`${t}\nR1 a 0 1k`);
+      expect(r.circuit.title).toBe(t);
+      expect(r.warnings).toEqual([]);
+    }
+  });
+
   it("warns about lines after .end", () => {
     const r = parseSpice("R1 a 0 1k\n.end\n* comment\n\nR2 a 0 1k\nR3 a 0 1k");
     expect(r.circuit.components.map((c) => c.id)).toEqual(["R1"]);

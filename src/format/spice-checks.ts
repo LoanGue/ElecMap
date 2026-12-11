@@ -26,3 +26,41 @@ export function afterEndWarning(
   const first = after[0];
   return first && `Line ${first.line}: ${after.length} line(s) after .end ignored`;
 }
+
+const ELEMENT_LETTERS = new Set("RCLVIEGFHBKXSDQM");
+const SOURCE_GROUP = /\b(SIN|PULSE|PWL|EXP|STEP|AC)\s*\(/i;
+
+/** `V1`, `R12`, `XU1`: a digit right after the type letter, or after an `X` prefix. */
+const NUMBERED_NAME = /^(X[A-Za-z]*\d|[A-Za-z]\d)/i;
+
+/**
+ * True if a line reads as an attempted element rather than a title: it has at
+ * least four words (name, two nodes, a value), its first word is an element
+ * name (known letter, then letters, digits, `_` or `.`), and either that name
+ * is numbered (`V1`, `XU1`), or the line holds a waveform (`SIN(`…), or a
+ * `KEY=value` parameter after the second node. Titles such as "RC low-pass
+ * filter", "LM741 inverting amplifier" or "Bridge 1 2 3" do not.
+ */
+export function startsLikeElement(text: string): boolean {
+  const words = text.split(" ");
+  const name = words[0] ?? "";
+  const last = name.slice(name.lastIndexOf(".") + 1);
+  if (words.length < 4 || !/^[A-Za-z][\w.]*$/.test(name)) return false;
+  if (!ELEMENT_LETTERS.has(last[0]?.toUpperCase() ?? "")) return false;
+  return (
+    NUMBERED_NAME.test(last) || SOURCE_GROUP.test(text) || /\w=/.test(words.slice(3).join(" "))
+  );
+}
+
+/**
+ * Warning for a first line taken as the title although it starts like an
+ * element, with the reason it fails as one (none for a plain title).
+ */
+export function titleWarning(first: SourceLine, error: unknown): string | undefined {
+  if (!startsLikeElement(first.text)) return undefined;
+  const reason = (error instanceof Error ? error.message : String(error)).replace(
+    /^Line \d+: /,
+    "",
+  );
+  return `Line ${first.line}: taken as the title; as an element it fails: ${reason}`;
+}

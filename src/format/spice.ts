@@ -65,13 +65,14 @@ import { formatExpression, parseExpression, renameProbes, resolveParameters } fr
 import { formatSpice, parseValue } from "./units";
 import { evaluate } from "./expression";
 import { GROUND_ALIASES } from "./validate";
-import { afterEndWarning } from "./spice-checks";
+import { afterEndWarning, titleWarning } from "./spice-checks";
 
 /** Options for {@link parseSpice}. */
 export interface SpiceParseOptions {
   /**
    * Whether the first line is a title, as in classic SPICE.
-   * `"auto"` (default) treats it as a title only if it does not look like an element line.
+   * `"auto"` (default) treats it as a title only if it does not parse as an element line;
+   * a title that starts like an element (`V1 …`) adds a warning with the parse error.
    */
   titleLine?: boolean | "auto";
   /** Ground node name (default `"0"`). `gnd` / `GND` are always aliases of the ground. */
@@ -957,15 +958,14 @@ function splitSubcircuits(lines: Line[]): { top: Line[]; subckts: Map<string, Su
   return { top, subckts };
 }
 
-/** True if the line parses as a valid element (used to detect a SPICE title line). */
-function looksLikeElement(l: Line, ctx: Context): boolean {
-  if (l.text.startsWith(".")) return false;
+/** Why the line fails as an element, or `undefined` if it parses (detects a SPICE title line). */
+function elementError(l: Line, ctx: Context): { error: unknown } | undefined {
   try {
     const scope: Scope = { prefix: "", node: (n) => n, params: new Map(ctx.globals), stack: [] };
     expand([l], scope, { ...ctx, warnings: [] }, []);
-    return true;
-  } catch {
-    return false;
+    return undefined;
+  } catch (error) {
+    return { error };
   }
 }
 
@@ -1016,13 +1016,14 @@ export function parseSpice(source: string, options: SpiceParseOptions = {}): Spi
     warnings,
   };
   const first = top[0];
-  if (
-    titleMode === "auto" &&
-    first &&
-    !first.text.startsWith(".") &&
-    !looksLikeElement(first, ctx)
-  ) {
+  const failure =
+    titleMode === "auto" && first && !first.text.startsWith(".")
+      ? elementError(first, ctx)
+      : undefined;
+  if (first && failure) {
     title = top.shift();
+    const warning = titleWarning(first, failure.error);
+    if (warning) warnings.push(warning);
   }
   if (title) circuit.title = title.title;
 
