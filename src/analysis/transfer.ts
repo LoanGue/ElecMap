@@ -12,6 +12,7 @@ import { singleSource } from "../mna/system";
 import type { ResponseOptions, StepMetrics, TimeResponse } from "./response";
 import { defaultDuration, impulseResponseOf, simulateResponse, stepMetrics } from "./response";
 import type { Signal } from "./waveforms";
+import { interpolatePolynomial } from "./interpolation";
 import { voltageRatio } from "./voltage-input";
 
 // ------------------------------------------------------------------ specs
@@ -188,12 +189,10 @@ function interpolate(
     }
     if (singular) continue;
 
-    const den = new Polynomial(dft(dSamples, thetas)).trim(1e-11);
+    const den = interpolatePolynomial(dSamples, thetas);
     if (den.isZero()) break;
     const outputIsZero = yMax <= 1e-12 * yScale;
-    const num = outputIsZero
-      ? Polynomial.zero()
-      : new Polynomial(dft(nSamples, thetas)).trim(1e-11);
+    const num = outputIsZero ? Polynomial.zero() : interpolatePolynomial(nSamples, thetas);
     return cancelCommon(num, den);
   }
   throw new ElecMapError(
@@ -220,21 +219,11 @@ function magnitudeScale(
   return acc;
 }
 
-/** Real coefficients `c_k` of `Σ c_k·e^{ikθ}` from samples at `thetas` (uniform, with offset). */
-function dft(samples: readonly Complex[], thetas: readonly number[]): number[] {
-  const m = samples.length;
-  const coeffs = new Array<number>(m).fill(0);
-  for (let k = 0; k < m; k++) {
-    let acc = Complex.ZERO;
-    samples.forEach((v, j) => {
-      acc = acc.add(v.mul(Complex.fromPolar(1, -k * (thetas[j] as number))));
-    });
-    coeffs[k] = acc.re / m;
-  }
-  return coeffs;
-}
-
-/** Removes pole/zero pairs that coincide (uncontrollable or unobservable modes). */
+/**
+ * Removes pole/zero pairs that coincide (uncontrollable or unobservable modes).
+ * The match is relative to the roots' size, so a slow pole near a zero at the
+ * origin (a band-pass with widely spread poles) is a genuine pole, not a pair.
+ */
 function cancelCommon(num: Polynomial, den: Polynomial): Interpolation {
   const denRoots = den.degree > 0 ? polynomialRoots(den) : [];
   if (num.degree < 1 || den.degree < 1) return { num, den, denRoots };
@@ -242,8 +231,7 @@ function cancelCommon(num: Polynomial, den: Polynomial): Interpolation {
   const keptPoles: Complex[] = [];
   let cancelled = false;
   for (const p of denRoots) {
-    const tol = 1e-6 * Math.max(1, p.abs());
-    const i = zeros.findIndex((z) => z.sub(p).abs() <= tol);
+    const i = zeros.findIndex((z) => z.sub(p).abs() <= 1e-6 * Math.max(p.abs(), z.abs()));
     if (i >= 0) {
       zeros.splice(i, 1);
       cancelled = true;
