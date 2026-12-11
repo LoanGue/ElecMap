@@ -72,7 +72,7 @@ op.nodeVoltages(); // { "0": 0, in: 5, out: 5 }
 op.currents(); // { V1: 0, R1: 0, C1: 0 }
 ```
 
-Un nœud sans chemin continu (seulement des condensateurs ou des sources de courant) n'a pas de tension continue définie. ElecMap ajoute alors `gmin = 1e-12 S` de chaque nœud vers la masse, le signale par `gminUsed`, et les avertissements du circuit nomment le nœud :
+Un nœud sans chemin continu (seulement des condensateurs ou des sources de courant) n'a pas de tension continue définie. ElecMap lui donne alors la tension que fixerait une conductance `gmin = 1e-12 S` de chaque nœud vers la masse, à la limite gmin → 0 pour un circuit linéaire (un circuit non linéaire garde gmin). `gminUsed` signale que ce repli a eu lieu, et les avertissements du circuit nomment le nœud :
 
 ```ts
 const coupled = new ElecMap(`
@@ -84,6 +84,22 @@ C2 a 0 1u
 coupled.operatingPoint().gminUsed; // true
 coupled.voltage("a"); // 0
 coupled.circuit.warnings.map((w) => w.code); // ["NO_DC_PATH"]
+```
+
+La tension d'un tel nœud est celle que donneraient les conductances gmin à la limite gmin → 0 : un îlot flottant se place là où les courants qu'elles laisseraient fuir s'annulent, et sa valeur ne dépend pas de gmin. À l'intérieur de l'îlot, les équations du circuit sont exactement vérifiées, même à travers un chemin de 1e15 Ω :
+
+```ts
+const island = new ElecMap(`
+V1 in 0 5
+R0 in 0 1k
+C1 in m 1u
+I1 m n 1u
+R1 m n 1e15
+`);
+const op = island.operatingPoint();
+op.gminUsed; // true
+op.voltage("n", "m"); // 1000000000 (1 µA · 1e15 Ω)
+op.voltage("m"); // -499999999.99999994: l'îlot est centré sur 0 V
 ```
 
 Quand les courants entrant dans un tel nœud ne peuvent pas s'équilibrer, aucune solution continue n'existe, et l'erreur nomme les nœuds au lieu de renvoyer une tension de l'ordre de `I / gmin` :
