@@ -5,6 +5,8 @@ import type { LinearForm } from "../mna/models";
 import type { MnaSystem, SourceValues } from "../mna/system";
 import { operatingPoint } from "./dc";
 import { newtonSolve } from "./newton";
+import { derivatives, integrate } from "./stepping";
+import type { Solve, StepModel, TimeGrid } from "./stepping";
 import type { DeviceStates } from "./newton";
 import type { Signal, WaveformContext } from "./waveforms";
 import { signalValue, sourceSignal } from "./waveforms";
@@ -95,10 +97,9 @@ export class TransientResult {
  * `C·x'(t) + G·x(t) + f(x(t)) = b(t)`, where `f` is the current of the
  * non-linear devices (none for a linear circuit).
  *
- * The first step uses backward Euler (which also makes `"ic"` starts consistent),
- * the following ones the chosen method. For a linear circuit the matrices are
- * factorised once per method; otherwise every step is solved by Newton-Raphson,
- * starting from the previous time point.
+ * The first step uses backward Euler, the following ones the chosen method; the last step ends exactly on
+ * `tStop`. For a linear circuit each step matrix is factorised once; otherwise every
+ * step is solved by Newton-Raphson, starting from the previous time point.
  *
  * @throws {@link ElecMapError} `NO_CONVERGENCE` if Newton-Raphson fails at a time step
  */
@@ -111,7 +112,8 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
   if (!(h > 0) || h > tStop) {
     throw new ElecMapError("INVALID_ARGUMENT", `tStep must be in (0, tStop] (got ${h})`);
   }
-  const steps = Math.ceil(tStop / h - 1e-9);
+  // A last step shorter than 10⁻⁶·h is merged into the previous one.
+  const steps = Math.ceil(tStop / h - 1e-6);
   if (steps > 1e7) throw new ElecMapError("INVALID_ARGUMENT", `Too many time steps (${steps})`);
   const method = options.method ?? "gear2";
   const ctx: WaveformContext = { tStep: h, tStop };
@@ -153,7 +155,6 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
     G.map((row) => row.reduce((acc, g, j) => (g === 0 ? acc : acc + g * (x[j] as number)), 0));
   // Linear solver of a step matrix, or Newton-Raphson when the circuit has devices.
   const states: DeviceStates = new Map();
-  type Solve = (b: number[], guess: readonly number[], t: number) => number[];
   // `a` is the coefficient of q(x) in the step equation (for the junction charges).
   const solver = (A: number[][], a: number, tolerance?: number): Solve => {
     if (system.linear) {
@@ -185,13 +186,12 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
   const auto = options.initial === undefined || options.initial === "auto";
   const initial = auto ? (hasIc ? "ic" : "op") : options.initial;
 
-  const times: number[] = [0];
-  const xs: number[][] = [];
-  let q0: number[]; // C·x at t = 0
+  let x0: number[];
+  let q0: number[]; // q(x) at t = 0
   const start = initial === "op" ? initialOperatingPoint(system, valuesAt(0), auto) : undefined;
   const op = start instanceof ElecMapError ? undefined : start;
   if (op) {
-    xs.push([...op]);
+    x0 = [...op];
     q0 = mulC(op);
   } else {
     q0 = initialCharge(system);
@@ -200,12 +200,10 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
     const b0 = rhsAt(0);
     try {
       const solve0 = solver(combine(1 / eps, 1), 1 / eps, 0);
-      xs.push(
-        solve0(
-          b0.map((b, i) => b + (q0[i] as number) / eps),
-          new Array<number>(n).fill(0),
-          0,
-        ),
+      x0 = solve0(
+        b0.map((b, i) => b + (q0[i] as number) / eps),
+        new Array<number>(n).fill(0),
+        0,
       );
     } catch (e) {
       // Singular without the capacitors either (no C or L in the cut set): the DC diagnosis stands.
@@ -218,62 +216,27 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
       }
       throw e;
     }
-    q0 = mulC(xs[0] as number[]);
+    q0 = mulC(x0);
   }
 
-  // First step: backward Euler. C(x1 − x0)/h + G x1 = b1.
-  const euler = solver(combine(1 / h, 1), 1 / h);
-  const qs: number[][] = [q0];
-  const t1 = Math.min(h, tStop);
-  {
-    const b = rhsAt(t1);
-    const x1 = euler(
-      b.map((bi, i) => bi + (q0[i] as number) / h),
-      xs[0] as number[],
-      t1,
-    );
-    xs.push(x1);
-    qs.push(mulC(x1));
-    times.push(t1);
-  }
-
-  let step: Solve;
-  if (method === "euler") step = euler;
-  else if (method === "gear2") step = solver(combine(3 / (2 * h), 1), 3 / (2 * h));
-  else step = solver(combine(1 / h, 0.5), 1 / h);
-
-  for (let k = 2; k <= steps; k++) {
-    const t = Math.min(k * h, tStop);
-    const b = rhsAt(t);
-    const qn = qs[k - 1] as number[];
-    let rhs: number[];
-    if (method === "euler") {
-      rhs = b.map((bi, i) => bi + (qn[i] as number) / h);
-    } else if (method === "gear2") {
-      const qp = qs[k - 2] as number[];
-      rhs = b.map((bi, i) => bi + (4 * (qn[i] as number) - (qp[i] as number)) / (2 * h));
-    } else {
-      const bPrev = rhsAt(times[k - 1] as number);
-      const gx = mulG(xs[k - 1] as number[]);
-      rhs = b.map(
-        (bi, i) => 0.5 * (bi + (bPrev[i] as number) - (gx[i] as number)) + (qn[i] as number) / h,
-      );
-    }
-    const x = step(rhs, xs[k - 1] as number[], t);
-    xs.push(x);
-    qs.push(mulC(x));
-    times.push(t);
-  }
-
-  // Derivatives by backward differences (second order from the third point on).
-  const dxs = xs.map((x, k) => {
-    if (k === 0) return new Array<number>(n).fill(initial === "op" ? 0 : NaN);
-    const dt = (times[k] as number) - (times[k - 1] as number);
-    const prev = xs[k - 1] as number[];
-    if (k === 1) return x.map((v, i) => (v - (prev[i] as number)) / dt);
-    const prev2 = xs[k - 2] as number[];
-    return x.map((v, i) => (3 * v - 4 * (prev[i] as number) + (prev2[i] as number)) / (2 * dt));
-  });
+  // Step matrices, cached by coefficients: a linear circuit factorises each one once.
+  const solvers = new Map<string, Solve>();
+  const model: StepModel = {
+    solver: (a, alpha) => {
+      const key = `${a} ${alpha}`;
+      let s = solvers.get(key);
+      if (!s) solvers.set(key, (s = solver(combine(a, alpha), a)));
+      return s;
+    },
+    charge: mulC,
+    mulG,
+    rhsAt,
+  };
+  // Regular grid; the last point is tStop itself, reached by a shorter step if needed.
+  const times = Array.from({ length: steps + 1 }, (_, k) => (k === steps ? tStop : k * h));
+  const grid: TimeGrid = { times, restart: times.map(() => false) };
+  const xs = integrate(model, method, grid, x0, q0, h);
+  const dxs = derivatives(xs, grid, new Array<number>(n).fill(initial === "op" ? 0 : NaN));
   if (initial !== "op" && dxs.length > 1) dxs[0] = [...(dxs[1] as number[])];
 
   const tStart = options.tStart ?? 0;
