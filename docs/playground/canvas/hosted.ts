@@ -31,7 +31,7 @@ export interface HostedOptions {
   zoomed(): void;
 }
 
-/** Zoom buttons' step, as in the SVG editor. */
+/** Zoom buttons' step. */
 const STEP = 1.25;
 /** Screen pixels kept free around a fitted drawing. */
 const MARGIN = 32;

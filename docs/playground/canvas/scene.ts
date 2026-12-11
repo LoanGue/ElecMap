@@ -105,11 +105,7 @@ const GROUND = { side: 16, top: 6, bottom: 32 };
 const LABEL_PAD = 8;
 
 /** Sprite key of a part and the translation putting its anchor on the part. */
-export function symbol(
-  p: Part,
-  opts: Pick<SceneOptions, "style" | "sprites">,
-  info?: ComponentJSON,
-) {
+function symbol(p: Part, opts: Pick<SceneOptions, "style" | "sprites">, info?: ComponentJSON) {
   const key = spriteKey(p, opts.style, info);
   const { anchor } = opts.sprites.get(key);
   return { key, translate: { x: p.x * CELL - anchor.x, y: p.y * CELL - anchor.y } };

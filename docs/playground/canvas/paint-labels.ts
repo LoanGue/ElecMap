@@ -1,7 +1,7 @@
 /**
  * Net labels and text of the canvas scene: the marker of each label (a dot
  * and a stem), then each text item (scene-text.ts), a label's name drawn in
- * its tag. Styles copy the SVG editor (`.ed-label`, `.elecmap .id`, `.val`).
+ * its tag, in the styles of the engine's schematics (`.elecmap .id`, `.val`).
  */
 import { STROKE } from "./ctx2d";
 import type { Ctx2D } from "./ctx2d";

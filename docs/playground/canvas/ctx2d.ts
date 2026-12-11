@@ -33,5 +33,5 @@ export interface Ctx2D {
   fillText(text: string, x: number, y: number): void;
 }
 
-/** Stroke widths in screen pixels, as in the SVG editor (`non-scaling-stroke`). */
+/** Stroke widths in screen pixels: they keep their width at any zoom. */
 export const STROKE = { line: 2, pin: 1.5, label: 1.2, outline: 1.5, selectedWire: 6 };

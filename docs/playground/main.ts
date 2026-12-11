@@ -440,7 +440,7 @@ function save(): void {
     localStorage.setItem("elecmap-playground", state.netlist);
     localStorage.setItem(
       "elecmap-playground-drawing",
-      JSON.stringify({ mode: "draw", drawing: blocks?.drawing }),
+      JSON.stringify({ drawing: blocks?.drawing }),
     );
   } catch {
     /* storage blocked */

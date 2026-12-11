@@ -1,8 +1,8 @@
 /**
  * Text of the canvas scene: the name and value of each part and the name of
- * each net label, in world pixels (`CELL` per grid unit), placed as the SVG
- * editor places them (`placed().labelAt` read by `renderSvg`, the label tag of
- * editor.ts). Each item has a box, the edit target for hit testing. Strings
+ * each net label, in world pixels (`CELL` per grid unit), placed as the
+ * engine's schematics place them (`placed().labelAt` read by `renderSvg`).
+ * Each item has a box, the edit target for hit testing. Strings
  * and text widths are injected: no DOM, no canvas.
  */
 import type { Drawing, Note, Part, Selection } from "../model";
@@ -31,7 +31,7 @@ export type TextOwner =
   | { kind: "label"; index: number }
   | { kind: "note"; index: number };
 
-/** A line of text. The text is never rotated: the SVG editor keeps it upright. */
+/** A line of text. The text is never rotated: it stays upright. */
 export interface TextItem {
   owner: TextOwner;
   text: string;
@@ -89,10 +89,7 @@ export function wrapText(text: string, maxWidth: number, measure: (s: string) =>
 }
 
 /** Wrapped lines and padded bounding box of a note, in world pixels. */
-export function noteBox(
-  item: Note,
-  measure: (line: string) => number,
-): { lines: string[]; box: Box } {
+function noteBox(item: Note, measure: (line: string) => number): { lines: string[]; box: Box } {
   const lines = wrapText(item.text, NOTE.maxWidth, measure);
   const w = Math.max(NOTE.font.size, ...lines.map(measure));
   const p = NOTE.pad;

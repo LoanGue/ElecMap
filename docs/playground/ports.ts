@@ -41,25 +41,24 @@ export function portNodes(nodes: readonly string[], drawn: boolean): string[] {
 /**
  * Node to drive when `circuit` has no independent source: the node picked as
  * input, else a tagged node other than the output: one with a usual input
- * name (`Ve`, `in`) first, any other tag of a drawing next (a tag is drawn on
- * purpose, while every node of a text circuit counts as one). `undefined` when
- * the circuit has its own source or no input: an untagged autonomous circuit
- * (an oscillator) stays undriven.
+ * name (`Ve`, `in`) first, any other tag of a `drawn` circuit next (a tag is
+ * drawn on purpose, while every node of a text circuit counts as one).
+ * `undefined` when the circuit has its own source or no input: an untagged
+ * autonomous circuit (an oscillator) stays undriven.
  */
 export function openInput(
   circuit: ElecMap,
-  state: Pick<State, "input" | "output" | "mode">,
+  state: Pick<State, "input" | "output">,
   ground: string,
+  drawn = false,
 ): string | undefined {
   if (sourceIds(circuit).length > 0) return undefined;
   const nodes = circuit.nodes();
   const picked = state.input.startsWith(VOLTAGE) ? state.input.slice(VOLTAGE.length) : "";
   if (picked && picked !== ground && nodes.includes(picked)) return picked;
-  const free = taggedNodes(nodes, state.mode === "draw").filter(
-    (n) => n !== ground && n !== state.output,
-  );
+  const free = taggedNodes(nodes, drawn).filter((n) => n !== ground && n !== state.output);
   const named = free.find((n) => INPUT.test(n));
-  return named ?? (state.mode === "draw" ? free.find((n) => !OUTPUT.test(n)) : undefined);
+  return named ?? (drawn ? free.find((n) => !OUTPUT.test(n)) : undefined);
 }
 
 /** Whether the `tab` analysis needs a source: an impedance and a transient run without one. */
