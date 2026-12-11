@@ -123,6 +123,16 @@ const d = discharge.transient({ tStop: 5e-3 });
 d.voltage("a"); // part de 5 V, décroît avec τ = 1 ms
 ```
 
+Avec `initial: "auto"` (par défaut), un circuit sans point de fonctionnement continu, comme une source de courant qui charge un condensateur, part de l'état `"ic"` (0 V, ou les valeurs `IC=` données) au lieu de lever une erreur. `initial: "op"` lève toujours `SINGULAR_MATRIX` :
+
+```ts
+const integrator = new ElecMap(`
+I1 0 a 1m
+C1 a 0 1u
+`);
+integrator.transient({ tStep: 1e-4, tStop: 1e-3 }).voltage("a").at(-1); // 1 V : rampe de 1 V/ms depuis 0
+```
+
 ## Saturation d'un AOP : un trigger de Schmitt
 
 `VSAT=v` (ou `VPOS=v VNEG=v`) borne la sortie d'un AOP : elle sature progressivement entre les rails, un élément non linéaire résolu par Newton-Raphson. Dans un trigger de Schmitt inverseur, la réaction positive `R1`, `R2` place les seuils à `±VSAT·R1/(R1 + R2) = ±7,5 V` :

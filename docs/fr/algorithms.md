@@ -34,7 +34,7 @@ Toutes les analyses travaillent sur le système `(G + s·C)·x = b`, assemblé u
 
 Les mêmes matrices sont évaluées en `s = 0` (continu, LU réelle), en `s = jω` (AC, LU complexe) ou conservées sous forme de matrice polynomiale en `s` (fonctions de transfert). Toute grandeur (tension entre deux nœuds, courant dans un composant) est une _forme linéaire_ `Σ (g + s·c)·x` évaluée sur la solution.
 
-Lorsque le système continu est singulier parce qu'un nœud n'a pas de chemin continu (derrière des condensateurs en série), une conductance `gmin = 1e-12 S` vers la masse est ajoutée, comme dans SPICE ; `DcSolution.gminUsed` le signale.
+Lorsque le système continu est singulier parce qu'un nœud n'a pas de chemin continu (derrière des condensateurs en série), une conductance `gmin = 1e-12 S` vers la masse est ajoutée, comme dans SPICE ; `DcSolution.gminUsed` le signale, et les avertissements `NO_DC_PATH` du circuit nomment les nœuds. La solution avec gmin n'est conservée que si elle résout les équations d'origine : le résidu en chaque nœud est le courant que porte sa conductance gmin, donc le système est résolu une seconde fois avec `gmin / 1000`. Là où ce courant diminue avec gmin, le système singulier est compatible et la solution est valable. Là où il ne diminue pas (sources de courant dans une coupe sans chemin continu, boucle de sources commandées incompatible), aucune solution continue n'existe et `SINGULAR_MATRIX` est levée avec ces nœuds dans `details.nodes`. Les lignes sont comparées après division par leur plus grand coefficient, et les courants inférieurs à 1e-9 des termes de source sont considérés comme des arrondis.
 
 ## Circuits non linéaires
 

@@ -123,6 +123,16 @@ const d = discharge.transient({ tStop: 5e-3 });
 d.voltage("a"); // starts at 5 V, decays with τ = 1 ms
 ```
 
+With `initial: "auto"` (the default), a circuit that has no DC operating point, such as a current source charging a capacitor, starts from the `"ic"` state (0 V, or the given `IC=` values) instead of throwing. `initial: "op"` still throws `SINGULAR_MATRIX`:
+
+```ts
+const integrator = new ElecMap(`
+I1 0 a 1m
+C1 a 0 1u
+`);
+integrator.transient({ tStep: 1e-4, tStop: 1e-3 }).voltage("a").at(-1); // 1 V: ramps at 1 V/ms from 0
+```
+
 ## Op-amp saturation: a Schmitt trigger
 
 `VSAT=v` (or `VPOS=v VNEG=v`) bounds an op-amp output: it saturates smoothly between the rails, a non-linear element solved by Newton-Raphson. In an inverting Schmitt trigger, the positive feedback `R1`, `R2` sets the thresholds at `±VSAT·R1/(R1 + R2) = ±7.5 V`:
