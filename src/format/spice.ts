@@ -27,7 +27,10 @@
  * CJE CJC)`, `NMOS`/`PMOS(VTO KP LAMBDA GAMMA PHI CGSO CGDO)`. Parameters written
  * on the element line override them, and the bare names `NPN`, `PNP`, `NMOS`,
  * `PMOS` stand for a default model (ElecMap extensions). Unsupported model
- * parameters are ignored with a warning.
+ * parameters are ignored with a warning. On element lines, an extra word, an
+ * unknown parameter, extra waveform arguments or a second waveform are errors;
+ * the LTspice parasitics of R, C and L (`TC`, `Rser`, `Rpar`, `Cpar`, `Lser`) are
+ * ignored with a warning.
  *
  * Subcircuits: `.subckt NAME port… [PARAMS:] [K=default…]` … `.ends`, used with
  * `Xname node… NAME [K=value…]`. They are flattened: the elements of `X1` become
