@@ -70,7 +70,7 @@ Un nombre seul après les nœuds d'une source est sa valeur continue (`V1 a 0 5`
 
 ### Syntaxe
 
-- `*` en début de ligne commence un commentaire ; `;` et `$` commencent des commentaires en fin de ligne.
+- `*` en début de ligne commence un commentaire ; `;` et `$` commencent des commentaires en fin de ligne. `$` ne compte qu'en début de mot, suivi ou non d'une espace : dans `R1 a 0 1k $note` il ouvre un commentaire, dans le nom de nœud `N$1` non. Un titre garde son `$` : `.title Price $5 filter`, ou le même texte sur la ligne de titre.
 - Une ligne commençant par `+` prolonge la ligne précédente.
 - **Ligne de titre :** en SPICE classique, la première ligne est toujours un titre. ElecMap la détecte automatiquement : la première ligne n'est un titre que si elle ne s'analyse pas comme un élément. Forcez ce comportement avec `compile(src, { spice: { titleLine: true } })`, ou utilisez `.title My circuit`.
 - `.end` arrête l'analyse. Les autres directives (`.ac`, `.tran`, `.op`…) sont ignorées et signalées dans `circuit.parserWarnings`.

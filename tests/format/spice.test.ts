@@ -157,6 +157,25 @@ S2 a b off
   });
 });
 
+describe("parseSpice warnings on silently dropped lines (#167)", () => {
+  it("starts a comment at a $ that begins a word, with or without a space", () => {
+    const c = parse("R1 a 0 1k\n$whole line\nV1 a 0 5 $comment\nR2 N$1 0 2k\nV2 b 0 1\t$tab");
+    expect(c.components).toEqual([
+      { id: "R1", type: "resistor", nodes: ["a", "0"], value: 1000 },
+      { id: "V1", type: "vsource", nodes: ["a", "0"], dc: 5 },
+      { id: "R2", type: "resistor", nodes: ["N$1", "0"], value: 2000 },
+      { id: "V2", type: "vsource", nodes: ["b", "0"], dc: 1 },
+    ]);
+  });
+
+  it("keeps a $ inside a title", () => {
+    expect(parse(".title Price $5 filter\nR1 a 0 1k").title).toBe("Price $5 filter");
+    expect(parse("Price $5 filter\nR1 a 0 1k").title).toBe("Price $5 filter");
+    const forced = parseSpice("R1 $ cheap\nR1 a 0 1k", { titleLine: true }).circuit;
+    expect(forced.title).toBe("R1 $ cheap");
+  });
+});
+
 describe("toSpice", () => {
   it("round-trips through parseSpice", () => {
     const src = `.title Round trip

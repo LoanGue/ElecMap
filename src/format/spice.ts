@@ -36,7 +36,8 @@
  * Parameters (`.param K=value`, subcircuit defaults and instance values) are
  * used as `{expression}` in element lines.
  *
- * Comments start with `*` (whole line) or `;` / `$ ` (inline). Lines starting
+ * Comments start with `*` (whole line), `;` (anywhere) or `$` (at the start of a
+ * word, so a node such as `N$1` keeps its `$`; a title keeps it too). Lines starting
  * with `+` continue the previous line. `.title`, `.model`, `.param`, `.subckt`,
  * `.ends`, `.end` are understood; other dot-directives are ignored with a warning.
  * The type of an element is the first letter of the last `.`-separated part of
@@ -85,6 +86,8 @@ export interface SpiceParseResult {
 interface Line {
   text: string;
   line: number;
+  /** Text before `$` comments are stripped: a title keeps its `$`. */
+  title: string;
 }
 
 type Token = { kind: "word"; value: string } | { kind: "group"; name: string; args: string[] };
@@ -98,19 +101,18 @@ function logicalLines(source: string): Line[] {
   const out: Line[] = [];
   source.split(/\r?\n/).forEach((raw, i) => {
     const lineNo = i + 1;
-    let text = raw
-      .replace(/;.*$/, "")
-      .replace(/\s\$\s.*$/, "")
-      .trim();
+    const full = raw.replace(/;.*$/, "").trim();
+    let text = full.replace(/(^|\s)\$.*$/, "").trim();
     if (text === "" || text.startsWith("*")) return;
     if (text.startsWith("+")) {
       const prev = out[out.length - 1];
       if (!prev) fail("continuation line without a preceding line", lineNo);
       prev.text += " " + text.slice(1).trim();
+      prev.title += " " + full.slice(1).trim();
       return;
     }
     text = text.replace(/\s+/g, " ");
-    out.push({ text, line: lineNo });
+    out.push({ text, line: lineNo, title: full.replace(/\s+/g, " ") });
   });
   return out;
 }
@@ -1020,7 +1022,7 @@ export function parseSpice(source: string, options: SpiceParseOptions = {}): Spi
   ) {
     title = top.shift();
   }
-  if (title) circuit.title = title.text;
+  if (title) circuit.title = title.title;
 
   const elements: Line[] = [];
   for (const l of top) {
@@ -1028,10 +1030,10 @@ export function parseSpice(source: string, options: SpiceParseOptions = {}): Spi
       elements.push(l);
       continue;
     }
-    const [directive, ...rest] = l.text.split(" ");
-    const d = (directive as string).toLowerCase();
+    const [directive = ""] = l.text.split(" ");
+    const d = directive.toLowerCase();
     if (d === ".end") break;
-    if (d === ".title") circuit.title = rest.join(" ");
+    if (d === ".title") circuit.title = l.title.slice(directive.length).trim();
     else if (d !== ".model" && d !== ".param") {
       warnings.push(`Line ${l.line}: directive ${directive} ignored`);
     }
