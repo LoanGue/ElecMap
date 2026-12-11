@@ -238,7 +238,7 @@ asc.split("\n").at(-2);
 - Les fils ne se touchent que par leurs extrémités. Le dessin est vérifié par rapport à la netlist avant d'être écrit, et un nœud que LTspice lirait autrement est relié par des étiquettes plutôt que par des fils.
 - Les couplages `K` et les interrupteurs ouverts n'ont pas de symbole : ils sont écrits en directive et en commentaire.
 
-Dans le [playground](https://loangue.github.io/ElecMap/playground/), les boutons **SPICE** et **LTspice** au-dessus du schéma téléchargent ces fichiers avec l'analyse de l'onglet ouvert.
+Dans le [playground](https://loangue.github.io/ElecMap/playground/), les entrées **SPICE** et **LTspice** du menu **Télécharger**, au-dessus de l'éditeur de schéma, téléchargent ces fichiers avec l'analyse de l'onglet ouvert.
 
 ## Validation
 

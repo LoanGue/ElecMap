@@ -53,7 +53,7 @@ Chaque guide est une suite de courts exemples exécutables, accompagnés de leur
 <a class="em-card" href="./tolerances.md"><span class="em-icon">±</span><strong>Tolérances</strong><span>Monte-Carlo : dispersion des composants réels, enveloppes de Bode, rendement.</span></a>
 <a class="em-card" href="./schematics.md"><span class="em-icon">✏️</span><strong>Schémas</strong><span>Dessins SVG automatiques, CEI ou ANSI, interactifs.</span></a>
 <a class="em-card" href="./format.md"><span class="em-icon">📄</span><strong>Netlists et JSON</strong><span>Syntaxe d'entrée, format JSON, erreurs de validation.</span></a>
-<a class="em-card" href="https://loangue.github.io/ElecMap/playground/?lang=fr"><span class="em-icon">▶</span><strong>Playground</strong><span>Écrivez une netlist ou dessinez le circuit avec des blocs dans le navigateur : schéma, Bode, transitoire, impédance.</span></a>
+<a class="em-card" href="https://loangue.github.io/ElecMap/playground/?lang=fr"><span class="em-icon">▶</span><strong>Playground</strong><span>Un éditeur de schéma dans le navigateur, sa netlist tenue à jour : Bode, transitoire, impédance.</span></a>
 </div>
 
 ## Ce qu'il contient
