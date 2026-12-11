@@ -3,6 +3,7 @@ import { RealLU } from "../math/linear";
 import type { MnaSystem } from "../mna/system";
 import { dcValues } from "../mna/system";
 import type { SourceValues } from "../mna/system";
+import { unbalancedNodes } from "./dc-consistency";
 import { newtonSolve } from "./newton";
 import type { DeviceStates, NewtonOptions } from "./newton";
 import { DcSolution } from "./solution";
@@ -38,8 +39,9 @@ export function operatingPoint(system: MnaSystem, options: DcOptions = {}): DcSo
   } catch (e) {
     if (!(e instanceof ElecMapError) || e.code !== "SINGULAR_MATRIX" || gmin === 0) throw e;
   }
+  let x: number[];
   try {
-    return new DcSolution(system, new RealLU(system.dcMatrix(gmin), 0).solve(b), values, true);
+    x = new RealLU(system.dcMatrix(gmin), 0).solve(b);
   } catch (e) {
     if (e instanceof ElecMapError && e.code === "SINGULAR_MATRIX") {
       throw new ElecMapError(
@@ -50,6 +52,15 @@ export function operatingPoint(system: MnaSystem, options: DcOptions = {}): DcSo
     }
     throw e;
   }
+  const nodes = unbalancedNodes(system, gmin, x, b, values);
+  if (nodes.length > 0) {
+    throw new ElecMapError(
+      "SINGULAR_MATRIX",
+      `The circuit has no DC solution: the currents into ${nodes.map((n) => `"${n}"`).join(", ")} cannot balance (current sources into a cut set with no DC path, or an inconsistent controlled-source loop)`,
+      { nodes },
+    );
+  }
+  return new DcSolution(system, x, values, true);
 }
 
 function nonlinearOperatingPoint(

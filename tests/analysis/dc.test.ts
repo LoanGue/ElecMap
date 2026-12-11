@@ -64,7 +64,52 @@ describe("DC operating point", () => {
     `);
     const op = c.operatingPoint();
     expect(op.gminUsed).toBe(true);
-    expect(Number.isFinite(op.voltage("a"))).toBe(true);
+    expect(op.voltage("a")).toBe(0);
+    // The floating node is named by the circuit's NO_DC_PATH warning.
+    expect(c.circuit.warnings).toContainEqual(
+      expect.objectContaining({ code: "NO_DC_PATH", node: "a" }),
+    );
+  });
+
+  it("keeps the gmin solution of a floating island with an internal current loop", () => {
+    const c = new ElecMap(`
+      V1 in 0 5
+      R0 in 0 1k
+      C1 in m 1u
+      I1 m n 1m
+      R1 m n 1k
+    `);
+    const op = c.operatingPoint();
+    expect(op.gminUsed).toBe(true);
+    expect(op.voltage("n", "m")).toBeCloseTo(1, 6);
+  });
+
+  it("treats current sources that cancel up to rounding as balanced", () => {
+    const op = new ElecMap(`I1 0 a 0.3m\nI2 a 0 0.1m\nI3 a 0 0.2m\nC1 a 0 1u`).operatingPoint();
+    expect(op.gminUsed).toBe(true);
+    expect(Math.abs(op.voltage("a"))).toBeLessThan(1e-6);
+  });
+
+  it.each([
+    ["a current source into a capacitor", "I1 0 a 1m; C1 a 0 1u", ["a"]],
+    ["two current sources in series", "I1 0 a 1m; I2 a b 2m; R1 b 0 1k", ["a"]],
+    [
+      "an inconsistent VCVS loop",
+      "V1 in 0 1; R1 in x 1k; R2 x out 1k; E1 out 0 x 0 2",
+      ["x", "out"],
+    ],
+  ])("rejects %s instead of returning a gmin value", (_, net, nodes) => {
+    const c = new ElecMap(net.split("; ").join(String.fromCharCode(10)));
+    let error: unknown;
+    try {
+      c.operatingPoint();
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(ElecMapError);
+    expect((error as ElecMapError).code).toBe("SINGULAR_MATRIX");
+    expect((error as ElecMapError).details).toEqual({ nodes });
+    for (const n of nodes) expect((error as ElecMapError).message).toContain(`"${n}"`);
   });
 
   it("models controlled sources", () => {
