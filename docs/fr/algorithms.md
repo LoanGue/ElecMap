@@ -77,7 +77,7 @@ Les pôles et les zéros proviennent du solveur d'Aberth–Ehrlich. Les fréquen
 
 ## Domaine temporel
 
-L'**analyse transitoire** intègre `C·x' + G·x = b(t)` avec un pas fixe `h`. Le premier pas utilise Euler implicite, les suivants la méthode choisie :
+L'**analyse transitoire** intègre `C·x' + G·x = b(t)` avec un pas fixe `h` ; le dernier pas est raccourci pour finir exactement sur `tStop`. Le premier pas utilise Euler implicite (des sous-pas gradués pour `trap`, voir plus bas), les suivants la méthode choisie :
 
 | méthode              | mise à jour                                        | remarques                                                                 |
 | -------------------- | -------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -85,7 +85,9 @@ L'**analyse transitoire** intègre `C·x' + G·x = b(t)` avec un pas fixe `h`. L
 | `trap`               | `(C/h + G/2)·xₙ₊₁ = (bₙ₊₁ + bₙ − G·xₙ)/2 + C·xₙ/h` | ordre 2, conserve l'énergie des circuits LC sans pertes                   |
 | `euler`              | `(C/h + G)·xₙ₊₁ = bₙ₊₁ + C·xₙ/h`                   | ordre 1, fortement amorti                                                 |
 
-La matrice du pas est factorisée une seule fois. L'état initial est le point de fonctionnement continu avec les sources à `t = 0`, ou, avec des conditions initiales, les charges `C·x(0)` construites à partir des valeurs `IC=` ; des inconnues algébriques cohérentes sont ensuite obtenues par un pas d'Euler implicite infinitésimal. Les courants des condensateurs et les tensions des bobines utilisent la dérivée `x'`, estimée par des différences finies arrière d'ordre 2.
+Chaque pas utilise sa longueur réelle `hₙ₊₁` : un pas différent de `h` (le dernier) suit les formules à pas variable, `gear2` avec `ω = hₙ₊₁/hₙ` : `((1 + 2ω)/((1 + ω)·hₙ₊₁)·C + G)·xₙ₊₁ = bₙ₊₁ + C·((1 + ω)·xₙ − ω²/(1 + ω)·xₙ₋₁)/hₙ₊₁`, qui redonne le tableau pour `ω = 1`. Au-delà de `ω = 2` (BDF2 est zéro-stable jusqu'à `1 + √2`), le pas repasse en Euler implicite. `trap` ne démarre pas par un pas d'Euler complet, après lequel un circuit LC ne garde que `1/(1 + (ω₀h)²)` de son énergie. Il prend à la place des sous-pas non stockés : Euler implicite jusqu'à `10⁻³·h`, qui rend l'état cohérent, puis des sous-pas trapézoïdaux qui doublent jusqu'à `0,512·h`, puis le reste du pas. Les sous-pas courts résolvent les transitoires rapides, qu'un seul pas trapézoïdal bien plus long que leur constante de temps transformerait en oscillations (amplification `(1 − h/2τ)/(1 + h/2τ) → −1`).
+
+Chaque matrice de pas est factorisée une seule fois (une par longueur de pas). L'état initial est le point de fonctionnement continu avec les sources à `t = 0`, ou, avec des conditions initiales, les charges `C·x(0)` construites à partir des valeurs `IC=` ; des inconnues algébriques cohérentes sont ensuite obtenues par un pas d'Euler implicite infinitésimal. Les courants des condensateurs et les tensions des bobines utilisent la dérivée `x'`, estimée par des différences finies arrière d'ordre 2 (sous leur forme à pas variable quand les pas diffèrent).
 
 Les **réponses d'une fonction de transfert** (`stepResponse`, `impulseResponse`, `response`) sont exactes : `H(s)` est transformée en représentation d'état sous forme canonique commandable (avec un changement d'échelle de temps par `σ`, la moyenne géométrique des modules des pôles, pour le conditionnement), discrétisée par l'exponentielle de matrice de la matrice augmentée `[[A, B], [0, 0]]·h` (scaling and squaring, Padé 13 — Higham 2005). Les entrées sont maintenues constantes sur un pas, si bien que les échelons et les entrées constantes par morceaux sont exacts, et que les entrées régulières ont une erreur en `O(h)`.
 
