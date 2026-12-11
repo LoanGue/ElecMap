@@ -84,11 +84,51 @@ describe("DC operating point", () => {
     expect(op.voltage("n", "m")).toBeCloseTo(1, 6);
   });
 
-  it.each(["1e15", "1e18"])("keeps a floating island whose only internal path is %s ohms", (r) => {
-    const net = ["V1 in 0 5", "R0 in 0 1k", "C1 in m 1u", "I1 m n 1u", `R1 m n ${r}`];
-    const op = new ElecMap(net.join(String.fromCharCode(10))).operatingPoint();
+  it.each(["1e15", "1e18", "1e25"])(
+    "solves a floating island whose only internal path is %s ohms at the gmin → 0 limit",
+    (r) => {
+      const net = ["V1 in 0 5", "R0 in 0 1k", "C1 in m 1u", "I1 m n 1u", `R1 m n ${r}`];
+      const op = new ElecMap(net.join(String.fromCharCode(10))).operatingPoint();
+      expect(op.gminUsed).toBe(true);
+      expect(op.voltage("n", "m") / (1e-6 * Number(r))).toBeCloseTo(1, 9);
+      // The island floats where its gmin currents would cancel: V(m) + V(n) = 0.
+      expect(op.voltage("m") / op.voltage("n")).toBeCloseTo(-1, 9);
+    },
+  );
+
+  it.each([
+    ["1e18", "1"],
+    ["1e25", "1k"],
+  ])("centres each of two floating islands of %s and %s ohms on 0 V", (r1, r2) => {
+    const net = `V1 in 0 5; R0 in 0 1k; C1 in m 1u; I1 m n 1u; R1 m n ${r1}; C2 in p 1u; I2 p q 1u; R2 p q ${r2}`;
+    const op = new ElecMap(net.split("; ").join(String.fromCharCode(10))).operatingPoint();
+    const half = 0.5e-6 * Number(r2.replace("k", "e3"));
+    expect(op.voltage("p") / -half).toBeCloseTo(1, 9);
+    expect(op.voltage("q") / half).toBeCloseTo(1, 9);
+    expect(op.voltage("n") / -op.voltage("m")).toBeCloseTo(1, 9);
+  });
+
+  it.each([
+    ["1e15", "C2 c 0 1u"],
+    ["1e18", "C2 c 0 1u"],
+    ["1e18", "C1 a b 1u; R2 b c 1k; C2 c 0 1u"],
+  ])("keeps a %s ohm divider exact beside a capacitor-only node (%s)", (r, extra) => {
+    const net = `V1 in 0 1; R0 in a ${r}; R1 a 0 ${r}; ${extra}`;
+    const op = new ElecMap(net.split("; ").join(String.fromCharCode(10))).operatingPoint();
     expect(op.gminUsed).toBe(true);
-    expect(op.voltage("n", "m")).toBeGreaterThan(0);
+    expect(op.voltage("in")).toBe(1);
+    expect(op.voltage("a")).toBeCloseTo(0.5, 12);
+  });
+
+  it("solves a consistent singular system even where the gmin limit does not exist", () => {
+    // G1 needs V(b) = 1 V to carry I1; with gmin at b it would carry nothing.
+    const op = new ElecMap(`I1 0 a 1m
+G1 a 0 b 0 1m
+C1 b 0 1u
+C2 a 0 1u`).operatingPoint();
+    expect(op.gminUsed).toBe(true);
+    expect(op.voltage("b")).toBeCloseTo(1, 12);
+    expect(op.current("G1")).toBeCloseTo(1e-3, 15);
   });
 
   it("treats current sources that cancel up to rounding as balanced", () => {
