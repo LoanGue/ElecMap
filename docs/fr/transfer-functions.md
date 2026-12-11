@@ -169,6 +169,23 @@ rlc.timeConstants(); // [0.001]   (s, 1/|Re p|)
 rlc.order; // 2
 ```
 
+### Pôles très écartés
+
+Les coefficients séparés de nombreuses décades sont conservés. Ce RLC a `Q = 1e-9` : ses pôles sont à 18 décades l'un de l'autre, et la fonction reste du second ordre.
+
+```ts
+const overdamped = new ElecMap(`
+V1 in 0 AC 1
+L1 in a 1meg
+C1 a out 1
+R1 out 0 1t
+`).transferFunction("out");
+
+overdamped.order; // 2
+overdamped.poles().map(String); // ["-1.00000006828e-12", "-999999.956831"]   (rad/s)
+overdamped.qFactor(); // 1.0000000557e-9
+```
+
 ### Avertissement de réaction positive
 
 Un AOP idéal n'a pas de dynamique : la fonction de transfert d'un circuit en réaction positive paraît stable, ce trigger de Schmitt donne `H = 2`. `transferWarnings` (mêmes arguments que `transferFunction`) calcule la même fonction avec chaque AOP idéal en `GAIN=1e5 GBW=1e6`, et renvoie un avertissement `POSITIVE_FEEDBACK` si elle a des pôles à partie réelle positive. Le panneau Transfert du playground l'affiche.

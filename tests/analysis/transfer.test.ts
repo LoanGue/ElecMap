@@ -128,6 +128,14 @@ describe("transfer functions from circuits", () => {
     expect(H.toLatex()).toBe("0.5");
   });
 
+  it("cancels an unobservable integrator mode at the origin", () => {
+    // G1 charges C1 with no discharge path: a pole at s = 0 that V(out) never sees.
+    const c = new ElecMap("V1 in 0 AC 1\nR1 in out 1k\nR2 out 0 1k\nG1 0 x in 0 1m\nC1 x 0 1u");
+    const H = c.transferFunction("out");
+    expect(H.order).toBe(0);
+    close(H.dcGain(), 0.5);
+  });
+
   it("handles repeated poles from identical stages (#159)", () => {
     for (const n of [2, 3, 4, 5]) {
       let net = "V1 in 0 AC 1\n";
