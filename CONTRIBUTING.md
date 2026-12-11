@@ -2,6 +2,8 @@
 
 Contributions are welcome! ElecMap is a zero-dependency TypeScript library.
 
+Security vulnerabilities are reported privately, never in a public issue: see [SECURITY.md](./SECURITY.md).
+
 ## Setup
 
 Requires Node.js 22 or newer for development (the published package itself runs on Node.js 18+ and modern browsers).

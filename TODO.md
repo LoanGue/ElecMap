@@ -10,4 +10,4 @@
 - Transfer functions between two voltages (#61): symbolic (#44), tighter pole/zero cancellation (#46)
 - Robustness, test campaign findings (#158): root finding (#159), TF interpolation (#160), singular solver (#161), transient steps (#162), feedback warning (#164), literal TF (#165), sensitivity bounds (#166), SPICE parser (#167), playground (#168), transient speed (#169), minor (#170)
 - Release npm v0.1.0 (#62)
-- SECURITY.md (#63)
+- SECURITY.md (#63): done
