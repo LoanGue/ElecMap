@@ -56,10 +56,10 @@ describe("playground DC panel", () => {
     expect(row(panel(coupled), "R1")).not.toContain("—");
   });
 
-  it("shows the balance when gmin leaks power from a floating node", () => {
-    // A capacitor-coupled island whose 1 µA loop sets ±500 V across the gmin conductances.
+  it("notes gmin on a floating island, whose gmin-limit solution leaks no power", () => {
+    // A capacitor-coupled island whose 1 µA loop sets ±500 V: no current goes to gmin.
     const html = panel("V1 in 0 5\nR0 in 0 1k\nC1 in m 1u\nI1 m n 1u\nR1 m n 1g\n");
-    expect(html).toMatch(/\(Σ P\)<\/td><td class="num">-499.5 nW<\/td>/);
+    expect(html).toMatch(/\(Σ P\)<\/td><td class="num">0 W<\/td>/);
     expect(html).toContain(` · ${STRINGS.en.gmin}</p>`);
   });
 

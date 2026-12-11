@@ -11,7 +11,11 @@ export class DcSolution {
     /** Raw MNA unknown vector (node voltages, then branch currents). */
     readonly x: readonly number[],
     private readonly values: SourceValues,
-    /** True if a small conductance to ground had to be added to make the system solvable. */
+    /**
+     * True if the plain DC system is singular (a node without a DC path…). A linear
+     * circuit then gets the limit, as gmin → 0, of the solution with a small conductance
+     * gmin from every node to ground; in a non-linear one, that conductance stays.
+     */
     readonly gminUsed: boolean,
     /**
      * Newton-Raphson iterations used (0 for a linear circuit, solved directly).
