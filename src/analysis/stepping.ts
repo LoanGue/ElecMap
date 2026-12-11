@@ -41,8 +41,9 @@ const START = Array.from({ length: 10 }, (_, i) => 1e-3 * 2 ** i);
  * short sub-steps of the method resolve fast transients, which a trapezoidal step much
  * longer than their time constant turns into ringing. A full Euler step would damp them
  * too, but its first-order error leaves an LC tank with only `1/(1 + (ω₀h)²)` of its
- * energy, and repeated at every breakpoint it dominates the error of `"gear2"`. `"gear2"` uses the variable-step BDF2 formula, and
- * falls back to backward Euler when the step grows by more than {@link MAX_BDF2_RATIO}.
+ * energy, and repeated at every breakpoint it dominates the error of `"gear2"`.
+ * `"gear2"` uses the variable-step BDF2 formula, and falls back to backward Euler when the
+ * step grows by more than {@link MAX_BDF2_RATIO}.
  */
 export function integrate(
   model: StepModel,

@@ -145,7 +145,7 @@ C1 out 0 1n
 `);
 const n = narrow.transient({ tStop: 3e-6, tStep: 1e-6 });
 n.time.length; // 8: the four pulse corners between 0, 1, 2 and 3 µs
-Math.max(...n.voltage("out")).toFixed(2); // "1.98": 5·(1 − e^−0.5) at the end of the pulse
+Math.max(...n.voltage("out")).toFixed(2); // "1.98": close to 5·(1 − e^−0.5) = 1.97 at the end of the pulse
 ```
 
 A source given as a function of time in `inputs` has no known corners: its jumps are only met where they fall on the grid.
