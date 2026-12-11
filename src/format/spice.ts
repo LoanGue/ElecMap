@@ -65,7 +65,13 @@ import { formatExpression, parseExpression, renameProbes, resolveParameters } fr
 import { formatSpice, parseValue } from "./units";
 import { evaluate } from "./expression";
 import { GROUND_ALIASES } from "./validate";
-import { OPAMP_PARAMS, afterEndWarning, checkElementTokens, titleWarning } from "./spice-checks";
+import {
+  OPAMP_PARAMS,
+  UNMODELLED_PARAMS,
+  afterEndWarning,
+  checkElementTokens,
+  titleWarning,
+} from "./spice-checks";
 
 /** Options for {@link parseSpice}. */
 export interface SpiceParseOptions {
@@ -661,6 +667,11 @@ function parseElement(
     if (p.length < count) fail(`${id}: expected ${what}`, line);
   };
   const two = (): [NodeName, NodeName] => [p[0] as string, p[1] as string];
+  const only = (kind: keyof typeof UNMODELLED_PARAMS, accepted: readonly string[]) =>
+    checkElementTokens({ id, kind, line }, p, 3, params, accepted, {
+      keys: UNMODELLED_PARAMS[kind],
+      warnings,
+    });
   const icParam = () => {
     const ic = params.get("IC");
     return ic === undefined ? {} : { ic: num(ic, `${id} IC`, line) };
@@ -669,9 +680,11 @@ function parseElement(
   switch (letter) {
     case "R":
       need(3, "2 nodes and a value");
+      only("resistor", []);
       return { id, type: "resistor", nodes: two(), value: num(p[2], `${id} value`, line) };
     case "C":
       need(3, "2 nodes and a value");
+      only("capacitor", ["IC"]);
       return {
         id,
         type: "capacitor",
@@ -681,6 +694,7 @@ function parseElement(
       };
     case "L":
       need(3, "2 nodes and a value");
+      only("inductor", ["IC"]);
       return {
         id,
         type: "inductor",

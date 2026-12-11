@@ -21,8 +21,28 @@ function reject(message: string, line: number): never {
 }
 
 /**
+ * Parameters that LTspice netlists carry on passive elements (temperature
+ * coefficients, parasitics) and that ElecMap does not model: ignored with a
+ * warning so the netlist still imports. `M=` is absent on purpose: ignoring a
+ * multiplier would change the value.
+ */
+export const UNMODELLED_PARAMS = {
+  resistor: ["TC", "TC1", "TC2"],
+  capacitor: ["Rser", "Rpar", "Cpar", "Lser"],
+  inductor: ["Rser", "Rpar", "Cpar"],
+} as const;
+
+/** Parameters ignored with a warning, and where the warning goes. */
+export interface IgnoredParams {
+  /** Keys as they appear in the warning (matched case-insensitively). */
+  keys: readonly string[];
+  warnings: string[];
+}
+
+/**
  * Rejects the tokens an element does not take: positional words past the
- * first `count`, and `KEY=value` parameters outside `accepted`.
+ * first `count`, and `KEY=value` parameters outside `accepted`. Keys listed
+ * in `ignored` only add a warning.
  *
  * @throws {@link ElecMapError} `PARSE_ERROR`
  */
@@ -32,12 +52,18 @@ export function checkElementTokens(
   count: number,
   params: ReadonlyMap<string, string>,
   accepted: readonly string[],
+  ignored: IgnoredParams = { keys: [], warnings: [] },
 ): void {
   const { id, kind, line } = element;
   const extra = positional[count];
   if (extra !== undefined) reject(`${id}: unexpected "${extra}"`, line);
   for (const key of params.keys()) {
     if (accepted.includes(key)) continue;
+    const skipped = ignored.keys.find((k) => k.toUpperCase() === key);
+    if (skipped !== undefined) {
+      ignored.warnings.push(`Line ${line}: ${id}: parameter ${skipped} ignored (not modelled)`);
+      continue;
+    }
     const list = accepted.length > 0 ? accepted.join(", ") : "none";
     reject(`${id}: unknown ${kind} parameter "${key}" (accepted: ${list})`, line);
   }

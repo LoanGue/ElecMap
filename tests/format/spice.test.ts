@@ -234,6 +234,45 @@ describe("parseSpice rejects ignored tokens (#167)", () => {
       'Line 1: X1: unknown op-amp parameter "GWB" (accepted: GAIN, GBW, VSAT, VPOS, VNEG, IC)',
     );
   });
+
+  it("rejects extra tokens and parameters on R, C and L lines", () => {
+    expect(error("R1 a 0 1k extra junk").message).toBe('Line 1: R1: unexpected "extra"');
+    expect(error("R1 a 0 1k M=2").message).toBe(
+      'Line 1: R1: unknown resistor parameter "M" (accepted: none)',
+    );
+    expect(error("C1 a 0 1u Rs=1").message).toBe(
+      'Line 1: C1: unknown capacitor parameter "RS" (accepted: IC)',
+    );
+    expect(error("L1 a 0 1u Lser=1").message).toMatch(/unknown inductor parameter "LSER"/);
+    expect(error("L1 a 0 1u IC=1 extra").message).toBe('Line 1: L1: unexpected "extra"');
+    expect(parse("C1 a 0 1u IC=1\nL1 a 0 1m IC=2").components).toHaveLength(2);
+  });
+
+  it("ignores LTspice parasitics on R, C and L lines with a warning", () => {
+    const r = parseSpice(
+      "R1 a 0 1k tc1=0.001 TC2=0\nC1 a 0 1u Rser=0.1 rpar=1meg Cpar=1p Lser=1n\nL1 a 0 1m RSER=1 Rpar=1k Cpar=1p",
+      { titleLine: false },
+    );
+    expect(r.circuit.components).toEqual([
+      { id: "R1", type: "resistor", nodes: ["a", "0"], value: 1000 },
+      { id: "C1", type: "capacitor", nodes: ["a", "0"], value: 1e-6 },
+      { id: "L1", type: "inductor", nodes: ["a", "0"], value: 1e-3 },
+    ]);
+    expect(r.warnings).toEqual([
+      "Line 1: R1: parameter TC1 ignored (not modelled)",
+      "Line 1: R1: parameter TC2 ignored (not modelled)",
+      "Line 2: C1: parameter Rser ignored (not modelled)",
+      "Line 2: C1: parameter Rpar ignored (not modelled)",
+      "Line 2: C1: parameter Cpar ignored (not modelled)",
+      "Line 2: C1: parameter Lser ignored (not modelled)",
+      "Line 3: L1: parameter Rser ignored (not modelled)",
+      "Line 3: L1: parameter Rpar ignored (not modelled)",
+      "Line 3: L1: parameter Cpar ignored (not modelled)",
+    ]);
+    expect(parseSpice("R1 a 0 1k TC=0.001").warnings).toEqual([
+      "Line 1: R1: parameter TC ignored (not modelled)",
+    ]);
+  });
 });
 
 describe("toSpice", () => {
