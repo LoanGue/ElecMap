@@ -72,7 +72,7 @@ op.nodeVoltages(); // { "0": 0, in: 5, out: 5 }
 op.currents(); // { V1: 0, R1: 0, C1: 0 }
 ```
 
-A node with no DC path (only capacitors, or current sources) has no defined DC voltage. ElecMap then adds `gmin = 1e-12 S` from every node to ground, flags it with `gminUsed`, and the circuit's warnings name the node:
+A node with no DC path (only capacitors, or current sources) has no defined DC voltage. ElecMap then gives it the voltage a `gmin = 1e-12 S` conductance from every node to ground would set, in the limit gmin → 0 for a linear circuit (a non-linear one keeps gmin). `gminUsed` is the signal that this fallback ran, and the circuit's warnings name the node:
 
 ```ts
 const coupled = new ElecMap(`
@@ -84,6 +84,22 @@ C2 a 0 1u
 coupled.operatingPoint().gminUsed; // true
 coupled.voltage("a"); // 0
 coupled.circuit.warnings.map((w) => w.code); // ["NO_DC_PATH"]
+```
+
+The voltage of such a node is the one the gmin conductances would give in the limit gmin → 0: a floating island settles where the currents they would leak sum to zero, and its value does not depend on gmin. Inside the island, the circuit's own equations hold exactly, even across a 1e15 Ω path:
+
+```ts
+const island = new ElecMap(`
+V1 in 0 5
+R0 in 0 1k
+C1 in m 1u
+I1 m n 1u
+R1 m n 1e15
+`);
+const op = island.operatingPoint();
+op.gminUsed; // true
+op.voltage("n", "m"); // 1000000000 (1 µA · 1e15 Ω)
+op.voltage("m"); // -499999999.99999994: the island is centred on 0 V
 ```
 
 When the currents into such a node cannot balance, no DC solution exists, and the error names the nodes instead of returning a voltage of the order of `I / gmin`:

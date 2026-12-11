@@ -8,22 +8,30 @@ import type { MnaSystem, SourceValues } from "../mna/system";
 const CANCELLED = 8 * Number.EPSILON;
 
 /**
- * Nodes where a singular linear DC system `A·x = b` has no solution at all.
+ * Outcome of {@link singularDc}: the nodes whose currents cannot balance, or a solution.
+ */
+export type SingularDc = { nodes: string[] } | { x: number[] };
+
+/**
+ * Exact analysis of a singular linear DC system `A·x = b`: whether it has a solution
+ * and, if it has, the one the gmin solution tends to as gmin → 0 (see {@link gminLimit}).
  *
- * Each block of {@link analyse} is tested on its own. The nodes returned are those the
- * violated part of `b` (its projection on the left null space) loads: the whole cut set,
- * or the nodes of the loop, including a node whose voltage controls a source in it.
+ * Each block of {@link analyse} is tested on its own. When one has no solution, the
+ * nodes returned are those the violated part of `b` (its projection on the left null
+ * space) loads: the whole cut set, or the nodes of the loop, including a node whose
+ * voltage controls a source in it.
  *
  * @param b the right-hand side
  * @param values the source values `b` was built from
  */
-export function unbalancedNodes(
+export function singularDc(
   system: MnaSystem,
   b: readonly number[],
   values: SourceValues,
-): string[] {
+): SingularDc {
+  const parts = analyse(system, b, values);
   const loaded = new Set<number>();
-  for (const { index, left, t } of analyse(system, b, values)) {
+  for (const { index, left, t } of parts) {
     if (t === undefined) continue;
     const p = index.map((_, i) =>
       left.reduce((s, q, k) => s + (t[k] as number) * (q[i] as number), 0),
@@ -32,7 +40,41 @@ export function unbalancedNodes(
     const largest = Math.max(...p.filter((_, i) => node(i)).map(Math.abs));
     p.forEach((v, i) => node(i) && Math.abs(v) > 1e-8 * largest && loaded.add(index[i] as number));
   }
-  return system.circuit.nodes.filter((_, i) => loaded.has(i));
+  if (loaded.size > 0) return { nodes: system.circuit.nodes.filter((_, i) => loaded.has(i)) };
+  const x = new Array<number>(system.size).fill(0);
+  for (const block of parts) {
+    gminLimit(block, system.nodeCount).forEach((v, i) => (x[block.index[i] as number] = v));
+  }
+  return { x };
+}
+
+/**
+ * The solution `x0 = x + Z·w` of one block that the gmin solution tends to as gmin → 0,
+ * `Z` spanning the right null space. Expanding `(A + gmin·D)·x(gmin) = b` (`D` selects
+ * the node rows) in powers of gmin shows that `A·x0 = b` and that the current `D·x0` the
+ * gmin conductances would leak is one the circuit can carry: `Nᵀ·D·x0 = 0` for the left
+ * null vectors `N`. A floating island thus settles where its gmin currents sum to zero;
+ * blocks are solved apart, so islands of very different resistances do not mix. When
+ * `Nᵀ·D·Z` is singular the limit does not exist (the gmin solution grows as 1/gmin), and
+ * the basic solution of that small system is taken: `x0` still solves `A·x0 = b`.
+ */
+function gminLimit({ index, qr, col, x, left }: Block, nodeCount: number): number[] {
+  const right = qr.rightNullSpace().map((z) => z.map((v, j) => v * (col[j] as number)));
+  if (right.length === 0) return x;
+  const leak = (q: readonly number[], v: readonly number[], f = (p: number) => p) =>
+    q.reduce((s, a, i) => ((index[i] as number) < nodeCount ? s + f(a * (v[i] as number)) : s), 0);
+  // An entry that cancels to rounding is zero: no limit along that direction.
+  const M = left.map((q) =>
+    right.map((z) => {
+      const m = leak(q, z);
+      return Math.abs(m) <= 16 * x.length * Number.EPSILON * leak(q, z, Math.abs) ? 0 : m;
+    }),
+  );
+  const c = columnScales(M);
+  const w = new PivotedQR(M.map((r) => r.map((v, j) => v * (c[j] as number))))
+    .solve(left.map((q) => -leak(q, x)))
+    .map((v, j) => v * (c[j] as number));
+  return x.map((v, i) => right.reduce((s, z, l) => s + (w[l] as number) * (z[i] as number), v));
 }
 
 /** Analysis of one block of `A·x = b`; `t` is set only when the block has no solution. */

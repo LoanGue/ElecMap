@@ -3,7 +3,7 @@ import { RealLU } from "../math/linear";
 import type { MnaSystem } from "../mna/system";
 import { dcValues } from "../mna/system";
 import type { SourceValues } from "../mna/system";
-import { unbalancedNodes } from "./dc-consistency";
+import { singularDc } from "./dc-consistency";
 import { newtonSolve } from "./newton";
 import type { DeviceStates, NewtonOptions } from "./newton";
 import { DcSolution } from "./solution";
@@ -13,7 +13,8 @@ export interface DcOptions extends NewtonOptions {
   /**
    * Conductance (S) added from every node to ground when the plain system is singular
    * (nodes without DC path, e.g. behind a series capacitor). Default `1e-12`, as in SPICE.
-   * Set to 0 to disable the fallback.
+   * A linear circuit gets the limit of that solution as gmin → 0, which does not depend
+   * on the value. Set to 0 to disable the fallback.
    */
   gmin?: number;
   /** Source values (default: each source's `dc` value). */
@@ -39,9 +40,9 @@ export function operatingPoint(system: MnaSystem, options: DcOptions = {}): DcSo
   } catch (e) {
     if (!(e instanceof ElecMapError) || e.code !== "SINGULAR_MATRIX" || gmin === 0) throw e;
   }
-  let x: number[];
+  // Singular even with gmin (voltage-source or inductor loops): no unique solution at all.
   try {
-    x = new RealLU(system.dcMatrix(gmin), 0).solve(b);
+    new RealLU(system.dcMatrix(gmin), 0);
   } catch (e) {
     if (e instanceof ElecMapError && e.code === "SINGULAR_MATRIX") {
       throw new ElecMapError(
@@ -52,15 +53,16 @@ export function operatingPoint(system: MnaSystem, options: DcOptions = {}): DcSo
     }
     throw e;
   }
-  const nodes = unbalancedNodes(system, b, values);
-  if (nodes.length > 0) {
+  const exact = singularDc(system, b, values);
+  if ("nodes" in exact) {
+    const { nodes } = exact;
     throw new ElecMapError(
       "SINGULAR_MATRIX",
       `The circuit has no DC solution: the currents into ${nodes.map((n) => `"${n}"`).join(", ")} cannot balance (current sources into a cut set with no DC path, or an inconsistent controlled-source loop)`,
       { nodes },
     );
   }
-  return new DcSolution(system, x, values, true);
+  return new DcSolution(system, exact.x, values, true);
 }
 
 function nonlinearOperatingPoint(
