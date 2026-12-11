@@ -2,47 +2,64 @@ import { Complex } from "../math/complex";
 import { RealLU } from "../math/linear";
 import type { MnaSystem, SourceValues } from "../mna/system";
 
-/** Factor by which gmin is reduced for the second solve. */
-const SHRINK = 1000;
+/** Leak conductances of the two consistency solves, relative to each node's own conductance. */
+const LEAKS = [1e-9, 1e-12] as const;
 
 /**
- * Nodes where a gmin solution of a singular linear DC system does not solve the
- * original equations `A·x = b`, i.e. where the system has no solution at all.
+ * Nodes where a singular linear DC system `A·x = b` has no solution at all.
  *
- * Since `(A + gmin·I)·x = b` on the node rows, the residual of the original equations
- * at node `i` is exactly the current `gmin·x[i]` that its gmin conductance carries.
- * When the singular system is consistent (a node behind capacitors, an isolated
- * loop), that current is proportional to gmin and vanishes with it. When it is not
- * (current sources into a cut set with no DC path, an inconsistent controlled-source
- * loop), it tends to the part of the excitation that no element of the circuit can
- * carry, whatever gmin is. So the system is solved again with gmin / 1000: a node is
- * unbalanced when its gmin current does not shrink with gmin (it keeps over 10 % of
- * its size) and is not rounding noise (over 1e-9 of the largest source term, taken
- * before sources cancel in `b`, so that `0.3m − 0.1m − 0.2m` stays balanced). Rows are divided
- * by their largest coefficient, as in the LU equilibration, so that amperes and volts,
- * mS and pS rows compare.
+ * Each node `i` gets a leak `ε·s[i]` to ground, where `s[i]` is the largest coefficient
+ * of its row (its own conductance scale; `gmin` for a node with no conductance). Since
+ * `(A + ε·S)·x = b` on the node rows, the residual of the original equations at node
+ * `i` is exactly the leak current `ε·s[i]·x[i]`. When the singular system is consistent
+ * (a node behind capacitors, an isolated loop), that current is proportional to ε and
+ * vanishes with it. When it is not (current sources into a cut set with no DC path, an
+ * inconsistent controlled-source loop), it tends to the part of the excitation that no
+ * element of the circuit can carry, whatever ε is. So the system is solved with ε = 1e-9
+ * and ε = 1e-12: a node is unbalanced when its leak current does not shrink with ε (it
+ * keeps over 10 % of its size) and is not rounding noise: over 1e-9 of the leak current
+ * driven through the same node by the magnitudes of every term of each row, taken
+ * before they cancel: the source terms of `b` and the terms `A[i][j]·c[j]` of the finite
+ * part `c` of the solution (so that `0.3m − 0.1m − 0.2m` stays balanced, whether the
+ * currents come from independent or from controlled sources).
  *
- * @param x the solution with `gmin`
+ * The leak is relative so that the test is scale-free: an absolute gmin is not far below
+ * a 1e-15 S path (1e15 Ω) and is lost to rounding next to a 1 mS one.
+ *
+ * @param gmin the conductance scale of nodes with no conductance of their own
  * @param b the right-hand side
  * @param values the source values `b` was built from
  */
 export function unbalancedNodes(
   system: MnaSystem,
   gmin: number,
-  x: readonly number[],
   b: readonly number[],
   values: SourceValues,
 ): string[] {
-  const rowMax = system
-    .dcMatrix(gmin)
-    .map((row) => row.reduce((m, v) => Math.max(m, Math.abs(v)), 0) || 1);
-  const scaled = (v: number, i: number) => Math.abs(v) / (rowMax[i] as number);
-  const excitation = sourceTerms(system, values).reduce((m, v, i) => Math.max(m, scaled(v, i)), 0);
-  const shrunk = gmin / SHRINK;
-  const y = new RealLU(system.dcMatrix(shrunk), 0).solve(b);
+  const A = system.dcMatrix();
+  const scale = A.map((row) => row.reduce((m, v) => Math.max(m, Math.abs(v)), 0) || gmin);
+  const leak = (eps: number) =>
+    new RealLU(
+      A.map((row, i) =>
+        row.map((a, j) => (i === j && i < system.nodeCount ? a + eps * (scale[i] as number) : a)),
+      ),
+      0,
+    );
+  const [e0, e1] = LEAKS;
+  const x0 = leak(e0).solve(b);
+  const shrunk = leak(e1);
+  const x1 = shrunk.solve(b);
+  // x(ε) ≈ n/ε + c: c is the part that stays finite, without the null-space part that
+  // grows as 1/ε (and would mask an inconsistent circuit if it counted as rounding).
+  const c = x0.map((v, i) => (e0 * v - e1 * (x1[i] as number)) / (e0 - e1));
+  const terms = sourceTerms(system, values).map(
+    (t, i) => t + (A[i] as number[]).reduce((m, a, j) => m + Math.abs(a * (c[j] as number)), 0),
+  );
+  const noise = shrunk.solve(terms).map(Math.abs);
+  // Leak currents ε·s[i]·x[i]: s[i] cancels in each per-node comparison, ε does not.
   return system.circuit.nodes.filter((_, i) => {
-    const kept = scaled(shrunk * (y[i] as number), i);
-    return kept > 1e-9 * excitation && kept > 0.1 * scaled(gmin * (x[i] as number), i);
+    const kept = Math.abs(x1[i] as number);
+    return kept > 1e-9 * (noise[i] as number) && e1 * kept > 0.1 * e0 * Math.abs(x0[i] as number);
   });
 }
 

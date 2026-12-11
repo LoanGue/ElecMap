@@ -52,7 +52,7 @@ export function operatingPoint(system: MnaSystem, options: DcOptions = {}): DcSo
     }
     throw e;
   }
-  const nodes = unbalancedNodes(system, gmin, x, b, values);
+  const nodes = unbalancedNodes(system, gmin, b, values);
   if (nodes.length > 0) {
     throw new ElecMapError(
       "SINGULAR_MATRIX",
