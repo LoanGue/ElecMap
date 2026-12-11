@@ -39,7 +39,8 @@
  * Comments start with `*` (whole line), `;` (anywhere) or `$` (at the start of a
  * word, so a node such as `N$1` keeps its `$`; a title keeps it too). Lines starting
  * with `+` continue the previous line. `.title`, `.model`, `.param`, `.subckt`,
- * `.ends`, `.end` are understood; other dot-directives are ignored with a warning.
+ * `.ends`, `.end` are understood (lines after `.end` are ignored with a warning);
+ * other dot-directives are ignored with a warning.
  * The type of an element is the first letter of the last `.`-separated part of
  * its name, so a flattened `X1.R1` is read back as a resistor.
  *
@@ -64,6 +65,7 @@ import { formatExpression, parseExpression, renameProbes, resolveParameters } fr
 import { formatSpice, parseValue } from "./units";
 import { evaluate } from "./expression";
 import { GROUND_ALIASES } from "./validate";
+import { afterEndWarning } from "./spice-checks";
 
 /** Options for {@link parseSpice}. */
 export interface SpiceParseOptions {
@@ -1040,6 +1042,8 @@ export function parseSpice(source: string, options: SpiceParseOptions = {}): Spi
   }
   const scope: Scope = { prefix: "", node: (n) => n, params: new Map(globals), stack: [] };
   expand(elements, scope, ctx, circuit.components);
+  const trailing = afterEndWarning(top, all);
+  if (trailing) warnings.push(trailing);
   return { circuit, warnings };
 }
 

@@ -158,6 +158,13 @@ S2 a b off
 });
 
 describe("parseSpice warnings on silently dropped lines (#167)", () => {
+  it("warns about lines after .end", () => {
+    const r = parseSpice("R1 a 0 1k\n.end\n* comment\n\nR2 a 0 1k\nR3 a 0 1k");
+    expect(r.circuit.components.map((c) => c.id)).toEqual(["R1"]);
+    expect(r.warnings).toEqual(["Line 5: 2 line(s) after .end ignored"]);
+    expect(parseSpice("R1 a 0 1k\n.end\n* only a comment\n").warnings).toEqual([]);
+  });
+
   it("starts a comment at a $ that begins a word, with or without a space", () => {
     const c = parse("R1 a 0 1k\n$whole line\nV1 a 0 5 $comment\nR2 N$1 0 2k\nV2 b 0 1\t$tab");
     expect(c.components).toEqual([

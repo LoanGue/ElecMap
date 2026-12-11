@@ -73,7 +73,7 @@ A bare number after the nodes of a source is its DC value (`V1 a 0 5`). Phases a
 - `*` at the start of a line begins a comment; `;` and `$` begin inline comments. `$` counts only at the start of a word, with or without a following space: in `R1 a 0 1k $note` it starts a comment, in the node name `N$1` it does not. A title keeps its `$`: `.title Price $5 filter`, or the same text on the title line.
 - A line starting with `+` continues the previous line.
 - **Title line:** in classic SPICE the first line is always a title. ElecMap detects it automatically: the first line is a title only if it does not parse as an element. Force it with `compile(src, { spice: { titleLine: true } })`, or use `.title My circuit`.
-- `.end` stops parsing. Other directives (`.ac`, `.tran`, `.op`…) are ignored and reported in `circuit.parserWarnings`.
+- `.end` stops parsing: the lines after it are ignored, with one warning in `circuit.parserWarnings`. Other directives (`.ac`, `.tran`, `.op`…) are ignored and reported in `circuit.parserWarnings`.
 - The ground node is `0`; `gnd` and `GND` are aliases. Use `compile(src, { ground: "ref" })` to pick another name.
 
 ### Subcircuits and parameters
