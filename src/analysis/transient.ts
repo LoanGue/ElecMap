@@ -188,7 +188,8 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
   const times: number[] = [0];
   const xs: number[][] = [];
   let q0: number[]; // C·x at t = 0
-  const op = initial === "op" ? initialOperatingPoint(system, valuesAt(0), auto) : undefined;
+  const start = initial === "op" ? initialOperatingPoint(system, valuesAt(0), auto) : undefined;
+  const op = start instanceof ElecMapError ? undefined : start;
   if (op) {
     xs.push([...op]);
     q0 = mulC(op);
@@ -196,15 +197,27 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
     q0 = initialCharge(system);
     // Consistent x(0+): backward Euler with a vanishing step enforces C·x = q0 and the algebraic equations.
     const eps = h * 1e-6;
-    const solve0 = solver(combine(1 / eps, 1), 1 / eps, 0);
     const b0 = rhsAt(0);
-    xs.push(
-      solve0(
-        b0.map((b, i) => b + (q0[i] as number) / eps),
-        new Array<number>(n).fill(0),
-        0,
-      ),
-    );
+    try {
+      const solve0 = solver(combine(1 / eps, 1), 1 / eps, 0);
+      xs.push(
+        solve0(
+          b0.map((b, i) => b + (q0[i] as number) / eps),
+          new Array<number>(n).fill(0),
+          0,
+        ),
+      );
+    } catch (e) {
+      // Singular without the capacitors either (no C or L in the cut set): the DC diagnosis stands.
+      if (
+        start instanceof ElecMapError &&
+        e instanceof ElecMapError &&
+        e.code === "SINGULAR_MATRIX"
+      ) {
+        throw start;
+      }
+      throw e;
+    }
     q0 = mulC(xs[0] as number[]);
   }
 
@@ -277,19 +290,20 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
 /**
  * DC operating point used as initial state. In `"auto"` mode, a circuit with no DC
  * solution (a current source charging a capacitor, the textbook integrator) starts
- * from the `"ic"` state instead: `undefined` is returned.
+ * from the `"ic"` state instead: the DC error is returned, to be thrown if that start
+ * is singular too.
  */
 function initialOperatingPoint(
   system: MnaSystem,
   values: SourceValues,
   auto: boolean,
-): number[] | undefined {
+): number[] | ElecMapError {
   try {
     return [...operatingPoint(system, { values }).x];
   } catch (e) {
     const inconsistent =
       e instanceof ElecMapError && e.code === "SINGULAR_MATRIX" && e.details?.nodes !== undefined;
-    if (auto && inconsistent) return undefined;
+    if (auto && inconsistent) return e;
     throw e;
   }
 }

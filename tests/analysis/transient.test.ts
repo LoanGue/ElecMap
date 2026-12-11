@@ -194,4 +194,14 @@ describe("transient analysis", () => {
       expect.objectContaining({ code: "SINGULAR_MATRIX" }),
     );
   });
+
+  it("reports the floating nodes when a circuit without C or L has no DC solution", () => {
+    const c = new ElecMap("I1 0 a 1m\nR1 b 0 1k\nI2 0 b 1m\nI3 a 0 2m");
+    const expected = expect.objectContaining({
+      code: "SINGULAR_MATRIX",
+      details: { nodes: ["a"] },
+    });
+    expect(() => c.operatingPoint()).toThrow(expected);
+    expect(() => c.transient({ tStep: 1e-5, tStop: 1e-3 })).toThrow(expected);
+  });
 });
