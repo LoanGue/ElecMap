@@ -133,6 +133,23 @@ C1 a 0 1u
 integrator.transient({ tStep: 1e-4, tStop: 1e-3 }).voltage("a").at(-1); // 1 V: ramps at 1 V/ms from 0
 ```
 
+### Source breakpoints
+
+The corners of `PULSE`, `PWL`, `STEP`, `SIN` and `EXP` sources are added to the time points, and the integration restarts after each one, so an edge between two grid points is neither skipped nor shifted. A pulse narrower than the step is still seen:
+
+```ts
+const narrow = new ElecMap(`
+V1 in 0 PULSE(0 5 0.25u 1n 1n 0.5u 10u)
+R1 in out 1k
+C1 out 0 1n
+`);
+const n = narrow.transient({ tStop: 3e-6, tStep: 1e-6 });
+n.time.length; // 8: the four pulse corners between 0, 1, 2 and 3 µs
+Math.max(...n.voltage("out")).toFixed(2); // "1.98": 5·(1 − e^−0.5) at the end of the pulse
+```
+
+A source given as a function of time in `inputs` has no known corners: its jumps are only met where they fall on the grid.
+
 ## Op-amp saturation: a Schmitt trigger
 
 `VSAT=v` (or `VPOS=v VNEG=v`) bounds an op-amp output: it saturates smoothly between the rails, a non-linear element solved by Newton-Raphson. In an inverting Schmitt trigger, the positive feedback `R1`, `R2` sets the thresholds at `±VSAT·R1/(R1 + R2) = ±7.5 V`:
