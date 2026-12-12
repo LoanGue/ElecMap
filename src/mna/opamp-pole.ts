@@ -19,9 +19,9 @@ function slew(d: number, s: number | undefined): [number, number] {
 }
 
 /** Sharpness of the rail clamp after the pole: `ρ(u) = u^RAIL_POWER`. */
-const RAIL_POWER = 32;
+export const RAIL_POWER = 32;
 /** Width of the blend between rising and falling drives, relative to the half swing. */
-const BLEND = 0.1;
+export const BLEND = 0.1;
 
 /** `ρ(u) = max(u, 0)^n`, continued linearly past 1, and its derivative. */
 function rail(u: number): [number, number] {

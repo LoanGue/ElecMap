@@ -14,6 +14,7 @@
  *
  * @module
  */
+import { opampSubckt } from "./cir-opamp";
 import { formatExpression, parseExpression, renameProbes } from "./expression";
 import { componentToSpice, FAMILY_PARAMS } from "./spice";
 import type { Family } from "./spice";
@@ -293,39 +294,4 @@ export function toCir(circuit: CircuitJSON, options: CirOptions = {}): string {
       ".end",
     ].join("\n") + "\n"
   );
-}
-
-/**
- * Subcircuit of a finite op-amp: the gain stage (a transconductance into a
- * resistor, or a `tanh` behavioural source between the rails), then the pole.
- */
-function opampSubckt(
-  sub: string,
-  c: Extract<ComponentJSON, { type: "opamp" }>,
-  gain: number,
-): string[] {
-  const f = formatSpice;
-  const pole = c.gbw === undefined ? "" : `, gain-bandwidth ${f(c.gbw)} Hz: one pole at GBW/gain`;
-  if (c.vpos === undefined || c.vneg === undefined) {
-    const cap = `C1 x 0 ${f(1 / (2 * Math.PI * (c.gbw as number)))}`;
-    const stage = ["G1 0 x inp inn 1", `R1 x 0 ${f(gain)}`, cap];
-    return [
-      `.subckt ${sub} inp inn out`,
-      `* gain ${f(gain)}${pole}`,
-      ...stage,
-      "E1 out 0 x 0 1",
-      ".ends",
-    ];
-  }
-  const [mid, half] = [(c.vpos + c.vneg) / 2, (c.vpos - c.vneg) / 2];
-  const tau = c.gbw === undefined ? [] : [`C1 x 0 ${f(gain / (2 * Math.PI * c.gbw))}`];
-  return [
-    `.subckt ${sub} inp inn out`,
-    `* gain ${f(gain)}${pole}, output between ${f(c.vneg)} V and ${f(c.vpos)} V`,
-    `B1 y 0 V=${f(mid)}+${f(half)}*tanh(${f(gain / half)}*(V(inp)-V(inn)))`,
-    "R1 y x 1",
-    ...tau,
-    "E1 out 0 x 0 1",
-    ".ends",
-  ];
 }
