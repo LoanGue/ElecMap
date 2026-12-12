@@ -18,7 +18,8 @@ export const CHECK_OPAMP = { gain: 1e5, gbw: 1e6 } as const;
  * ideal op-amp replaced by {@link CHECK_OPAMP}, finite op-amps kept, rails
  * ignored and other devices linearised at their operating point. Right-half-plane
  * poles there give a `POSITIVE_FEEDBACK` warning. If the check fails with an
- * {@link ElecMapError}, returns `[]`; other errors are rethrown.
+ * {@link ElecMapError}, a `FEEDBACK_CHECK_FAILED` warning carries its code and
+ * message; other errors are rethrown.
  */
 export function feedbackWarnings(system: MnaSystem, options: TransferOptions): ValidationIssue[] {
   const doc = system.circuit.toJSON();
@@ -32,9 +33,15 @@ export function feedbackWarnings(system: MnaSystem, options: TransferOptions): V
       .poles()
       .some((p) => p.re > 1e-9 * Math.max(1, p.abs()));
   } catch (e) {
-    // The check could not run (no DC solution, singular system…): nothing to report.
-    if (e instanceof ElecMapError) return [];
-    throw e;
+    // The check could not run (no DC solution, singular system…): say so.
+    if (!(e instanceof ElecMapError)) throw e;
+    return [
+      {
+        severity: "warning",
+        code: "FEEDBACK_CHECK_FAILED",
+        message: `Positive-feedback check could not run (${e.code}): ${e.message}`,
+      },
+    ];
   }
   if (!unstable) return [];
   const ids = ideal.map((c) => c.id).join(", ");

@@ -23,7 +23,8 @@ export type IssueCode =
   | "INDUCTOR_LOOP"
   | "SHORTED_COMPONENT"
   | "DANGLING_NODE"
-  | "POSITIVE_FEEDBACK";
+  | "POSITIVE_FEEDBACK"
+  | "FEEDBACK_CHECK_FAILED";
 
 /** A problem found while validating a circuit. */
 export interface ValidationIssue {

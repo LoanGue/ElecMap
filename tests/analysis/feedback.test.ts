@@ -64,4 +64,21 @@ X1 n 0 out OPAMP GAIN=1e5 GBW=1e6`);
     expect(w).toMatchObject({ code: "POSITIVE_FEEDBACK", componentId: "X1" });
     expect(w?.message).toContain("X1 as GAIN=1e5 GBW=1e6");
   });
+
+  it("reports a check that could not run instead of staying quiet", () => {
+    // A comparator with diode feedback: the rails give it a DC point, the check drops them.
+    const c = new ElecMap(
+      "V1 in 0 1\nR1 in a 1k\nX1 a 0 out OPAMP VPOS=12 VNEG=-12\nD1 out a\nR2 a 0 1k",
+    );
+    const [w, ...rest] = c.transferWarnings({ input: "V1", output: "out" });
+    expect(rest).toEqual([]);
+    expect(w).toMatchObject({ severity: "warning", code: "FEEDBACK_CHECK_FAILED" });
+    expect(w?.message).toContain("(NO_CONVERGENCE)");
+  });
+
+  it("reports a wrong input as a check that could not run", () => {
+    const [w] = new ElecMap(schmitt("")).transferWarnings({ input: "V9", output: "out" });
+    expect(w).toMatchObject({ code: "FEEDBACK_CHECK_FAILED" });
+    expect(w?.message).toContain("(NOT_FOUND)");
+  });
 });
