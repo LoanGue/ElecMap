@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isGroundAlias } from "../../../src/format/validate";
 import { emptyDrawing, pinsOf } from "../../../docs/playground/model";
 import type { Drawing, Wire } from "../../../docs/playground/model";
 import { connect } from "../../../docs/playground/netlist";
@@ -201,6 +202,8 @@ describe("grounds, labels, clear and directives", () => {
     expect(groundName("gNd")).toBe(true);
     expect(groundName("00")).toBe(false);
     expect(renameLabel(d, 0, "gnd1").labels[0]?.name).toBe("gnd1");
+    for (const name of ["0", "gnd", "GND", "gNd", "00", "gnd1", "g"])
+      expect(groundName(name)).toBe(isGroundAlias(name));
   });
 
   it("clears everything", () => {
