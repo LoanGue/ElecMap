@@ -213,13 +213,31 @@ amp.toCir({ analysis: [".ac dec 50 10 10meg", ".tran 3m"] });
 Ce que `toCir` traduit :
 
 - **Noms :** un élément commence par la lettre de ce qu'il devient (`X1` ci-dessus est une source `E`, `EX1`), les noms issus des sous-circuits perdent leurs points (`X1.R1` → `RX1_R1`), les nœuds gardent lettres, chiffres et `_`, et la masse est `0` (`gnd` compris). Les noms restent uniques, sans tenir compte de la casse.
-- **AOP :** idéal → source commandée en tension de gain 10⁶ ; avec `GBW` → sous-circuit à un pôle (`OPAMP_X1`), même réponse que dans ElecMap ; avec rails → sous-circuit dont l'étage de gain est `B1 y 0 V=mid+half*tanh(…)`. `SR` n'est pas exporté.
+- **AOP :** idéal → source commandée en tension de gain 10⁶ ; avec `GBW` → sous-circuit à un pôle (`OPAMP_X1`), même réponse que dans ElecMap ; avec rails seuls → sous-circuit dont l'étage de gain est `B1 y 0 V=mid+half*tanh(…)` ; avec `GBW` et rails → le modèle du moteur en sources comportementales : le pôle d'abord, puis les rails, sans emballement (windup), et `SR` comme limite de la commande du condensateur du pôle. Relu dans ElecMap, ce sous-circuit donne le même transitoire que l'AOP lui-même.
 - **Interrupteurs :** fermé → source de 0 V (ou résistance `RON`), ouvert → résistance `ROFF`, ou rien si `ROFF` est infini.
 - **Sources :** `STEP` → `PWL` avec une montée de 1 ns ; la forme d'onde précède `AC` (l'ordre qu'écrit LTspice).
 - **Composants :** paramètres en ligne → une carte `.model` par jeu distinct (`DMOD`, `NPNMOD`…) ; les modèles nommés gardent leur nom, `W`/`L` restent sur la ligne du MOSFET.
 - **Sources comportementales :** `^` → `**` (dans LTspice, `^` est le OU exclusif). Écrivez `if(c, a, b)` plutôt que `c ? a : b`, et `&&`/`||` plutôt que `&`/`|` : ngspice et LTspice diffèrent sur ces points. ngspice ne lit `I()` que pour une source de tension.
 
 Le `.cir` se relit dans ElecMap avec les mêmes résultats : `new ElecMap(amp.toCir())` donne le même point de fonctionnement (à 10⁻⁴ près pour les AOP idéaux).
+
+Un AOP avec `GBW`, rails et `SR` se relit avec le même transitoire : ici la sortie monte à `SR` vers un rail de 12 V.
+
+```ts
+const slew = new ElecMap(`
+V1 in 0 PULSE(0 5 1u 1n 1n 50u 100u)
+X1 in m out OPAMP GAIN=1e5 GBW=1meg VPOS=12 VNEG=-12 SR=0.5meg
+R1 out m 20k
+R2 m 0 10k
+`);
+const out = (c: ElecMap, t: number) => {
+  const r = c.transient({ tStop: 30e-6, tStep: 0.05e-6 });
+  return r.voltage("out")[r.time.findIndex((x) => x >= t - 1e-15)]!.toFixed(3);
+};
+const readBack = new ElecMap(slew.toCir());
+[out(slew, 5e-6), out(readBack, 5e-6)]; // ["2.000", "2.000"]   (0.5 V/µs from 1 µs)
+[out(slew, 28e-6), out(readBack, 28e-6)]; // ["11.993", "11.993"]   (at the 12 V rail)
+```
 
 `toAsc` dessine le schéma de [`layout()`](./schematics.md) avec les symboles de LTspice, les mêmes éléments et valeurs que `toCir`, et place les cartes `.model` et l'analyse dans une directive :
 

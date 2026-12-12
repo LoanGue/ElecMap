@@ -213,13 +213,31 @@ amp.toCir({ analysis: [".ac dec 50 10 10meg", ".tran 3m"] });
 What `toCir` translates:
 
 - **Names:** an element starts with the letter of what it becomes (`X1` above is an `E` source, `EX1`), flattened subcircuit names lose their dots (`X1.R1` → `RX1_R1`), nodes keep letters, digits and `_`, and the ground is `0` (`gnd` included). Names stay unique, case aside.
-- **Op-amps:** ideal → a voltage-controlled source of gain 10⁶; with `GBW` → a subcircuit with one pole (`OPAMP_X1`), same response as in ElecMap; with rails → a subcircuit whose gain stage is `B1 y 0 V=mid+half*tanh(…)`. `SR` is not exported.
+- **Op-amps:** ideal → a voltage-controlled source of gain 10⁶; with `GBW` → a subcircuit with one pole (`OPAMP_X1`), same response as in ElecMap; with rails only → a subcircuit whose gain stage is `B1 y 0 V=mid+half*tanh(…)`; with `GBW` and rails → the engine's model in behavioural sources: the pole first, then the rails, without windup, and `SR` as a clamp of the drive into the pole capacitor. Read back in ElecMap, that subcircuit gives the same transient as the op-amp itself.
 - **Switches:** closed → a 0 V source (or a resistor `RON`), open → a resistor `ROFF`, or nothing when `ROFF` is infinite.
 - **Sources:** `STEP` → `PWL` with a 1 ns rise; the waveform comes before `AC` (the order LTspice writes).
 - **Devices:** inline parameters → one `.model` card per distinct set (`DMOD`, `NPNMOD`…); named models keep their name, `W`/`L` stay on the MOSFET line.
 - **Behavioural sources:** `^` → `**` (in LTspice `^` is XOR). Write `if(c, a, b)` rather than `c ? a : b`, and `&&`/`||` rather than `&`/`|`: ngspice and LTspice differ on these. ngspice only reads `I()` of a voltage source.
 
 The `.cir` reads back in ElecMap with the same results: `new ElecMap(amp.toCir())` gives the same operating point (within 10⁻⁴ for ideal op-amps).
+
+An op-amp with `GBW`, rails and `SR` reads back with the same transient: here the output ramps at `SR` towards a 12 V rail.
+
+```ts
+const slew = new ElecMap(`
+V1 in 0 PULSE(0 5 1u 1n 1n 50u 100u)
+X1 in m out OPAMP GAIN=1e5 GBW=1meg VPOS=12 VNEG=-12 SR=0.5meg
+R1 out m 20k
+R2 m 0 10k
+`);
+const out = (c: ElecMap, t: number) => {
+  const r = c.transient({ tStop: 30e-6, tStep: 0.05e-6 });
+  return r.voltage("out")[r.time.findIndex((x) => x >= t - 1e-15)]!.toFixed(3);
+};
+const readBack = new ElecMap(slew.toCir());
+[out(slew, 5e-6), out(readBack, 5e-6)]; // ["2.000", "2.000"]   (0.5 V/µs from 1 µs)
+[out(slew, 28e-6), out(readBack, 28e-6)]; // ["11.993", "11.993"]   (at the 12 V rail)
+```
 
 `toAsc` draws the schematic of [`layout()`](./schematics.md) with LTspice's symbols, the same elements and values as `toCir`, and the `.model` cards and analysis in a directive:
 
