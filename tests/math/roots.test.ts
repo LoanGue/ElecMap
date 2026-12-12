@@ -83,6 +83,24 @@ describe("polynomialRoots", () => {
     ]);
   });
 
+  it("keeps roots apart that the rounding floor alone would merge (#279)", () => {
+    const roots = polynomialRoots(Polynomial.fromRoots([-1, -1 - 1.6e-7, -2]));
+    expect(roots.map((r) => r.re)).toEqual([
+      expect.closeTo(-1, 8),
+      expect.closeTo(-1 - 1.6e-7, 8),
+      expect.closeTo(-2, 12),
+    ]);
+    const pair = [-3, -3 * (1 + 1e-7)].map((r) => new Complex(r));
+    expectRoots(Polynomial.fromRoots(pair), pair, 1e-9);
+  });
+
+  it("keeps a simple root apart from a nearby double one (#279)", () => {
+    const expected = [-554.2486, -554.2486, -554.2642, -10, -1e4].map((r) => new Complex(r));
+    const roots = polynomialRoots(Polynomial.fromRoots(expected));
+    expect(roots.filter((r) => close(r, new Complex(-554.2486), 1e-6))).toHaveLength(2);
+    expectRoots(Polynomial.fromRoots(expected), expected, 1e-6);
+  });
+
   it("does not merge a distant simple root into a multiple one", () => {
     for (const [multiple, simple] of [
       [-1e6, -1],

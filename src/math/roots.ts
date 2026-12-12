@@ -72,8 +72,10 @@ function finished(
     settled[i] === true || monic.evaluateComplex(zi).abs() <= roundingFloor(monic, zi);
   if (!z.every(atFloor)) return undefined;
   const merged = mergeClusters(q, z);
-  if (reproduces(q, merged.roots)) return merged;
-  return last || settled.every(Boolean) ? { roots: [...z], simple: z.map(() => true) } : undefined;
+  if (reproduces(q, merged.roots, merged.slack)) return merged;
+  return last || settled.every(Boolean)
+    ? { roots: [...z], simple: z.map(() => true), slack: 0 }
+    : undefined;
 }
 
 /** Aberth–Ehrlich iteration for the roots of `q`, of degree `n ≥ 3`. */
