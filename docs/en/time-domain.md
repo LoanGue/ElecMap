@@ -202,6 +202,14 @@ const big = new ElecMap(x10(2)).transient({ tStop: 110e-6, tStep: 10e-9 });
 [Math.max(...big.voltage("out")), at(big, 102.6e-6)]; // [15, 5.4939]   15·e^(−1.6/1.59) = 5.49
 ```
 
+With `SR=v` (JSON `sr`, in V/s, with `GBW` and the rails only), the output moves no faster than `v`, as a real op-amp's slew rate allows. The same 2 V step, which reaches 15 V within a microsecond above, then ramps at about 1 V/µs. The slope is reached smoothly, so it is a little under `v` (0.99 V/µs here), and small signals are unchanged:
+
+```ts
+const limited = x10(2).replace("VSAT=15", "VSAT=15 SR=1meg");
+const ramp = new ElecMap(limited).transient({ tStop: 30e-6, tStep: 10e-9 });
+[at(ramp, 6e-6), at(ramp, 11e-6), at(ramp, 20e-6)]; // [4.9789, 9.9376, 14.9998]
+```
+
 - An op-amp switching by positive feedback (a comparator with hysteresis, an astable) with `GBW` is best simulated with `gear2` or `euler`, or a step well below `1/(2π·GBW)`: a trapezoidal step much longer than the pole rings at each switching.
 - A time step whose Newton solve does not converge, such as a regenerative switching faster than the step, is solved again in backward-Euler sub-steps, halved as needed.
 
