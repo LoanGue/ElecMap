@@ -1,9 +1,10 @@
 /**
  * Scene of the canvas editor: what to draw for a drawing, as plain data in
- * world pixels (`CELL` per grid unit). Wires, junction dots, free pins,
- * symbols (sprite key and translation), ground and label markers, the ghost
- * of the part being placed, the wire being drawn, selection outlines, magnetic
- * couplings (scene-couplings.ts) and the highlight flags. No text (scene-text.ts) and no canvas calls (the painter).
+ * world pixels (`CELL` per grid unit). Wires, junction dots, free pins, symbols
+ * (sprite key and translation), ground and label markers, the ghost of the part
+ * being placed, the wire being drawn, selection outlines, magnetic couplings
+ * (scene-couplings.ts) and the highlight flags. No text (scene-text.ts) and no
+ * canvas calls (the painter).
  */
 import type { ComponentJSON } from "../../../src";
 import { onSegment, pinsOf, TWO_TERMINAL } from "../model";

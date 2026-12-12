@@ -1,10 +1,10 @@
 /**
  * Hit testing of the canvas editor: what lies under the pointer, in priority
  * order text, label, pin, ground, wire, placeholder of an empty name or value,
- * part body. Works in world pixels on
- * the geometry already computed for painting (scene and text items), with a
- * tolerance fixed in screen pixels: `tolPx / scale` in world pixels, so a
- * wire is as easy to catch at any zoom. Pure, no DOM.
+ * part body. Works in world pixels on the geometry already computed for
+ * painting (scene and text items), with a tolerance fixed in screen pixels:
+ * `tolPx / scale` in world pixels, so a wire is as easy to catch at any zoom.
+ * Pure, no DOM.
  */
 import { bodyOf } from "../edit/moves";
 import { pinsOf } from "../model";

@@ -1,10 +1,10 @@
 /**
  * Painter of the canvas editor: replays a scene (scene.ts) and its text
  * (scene-text.ts) on a 2D context, bottom to top: grid, wires, junctions,
- * grounds, symbols, magnetic couplings, free pins, labels, text, then the editing overlays. The
- * context, the `Path2D` factory and the theme palette are injected. Strokes
- * keep a constant screen width; dots and glyphs are in world pixels and
- * follow the zoom.
+ * grounds, symbols, magnetic couplings, free pins, labels, text, then the
+ * editing overlays. The context, the `Path2D` factory and the theme palette are
+ * injected. Strokes keep a constant screen width; dots and glyphs are in world
+ * pixels and follow the zoom.
  */
 import { backingSize, deviceTransform, visibleWorld } from "./camera";
 import type { Camera, Pt, Viewport } from "./camera";

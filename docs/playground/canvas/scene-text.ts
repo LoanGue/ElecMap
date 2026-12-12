@@ -1,11 +1,10 @@
 /**
  * Text of the canvas scene: the name and value of each part and the name of
  * each net label, in world pixels (`CELL` per grid unit), placed as the
- * engine's schematics place them (`placed().labelAt` read by `renderSvg`).
- * Each item has a box, the edit target for hit testing. An empty name or
- * value gets a placeholder: a box with no text, so it can still be edited in
- * place. Strings
- * and text widths are injected: no DOM, no canvas.
+ * engine's schematics place them (`placed().labelAt` read by `renderSvg`). Each
+ * item has a box, the edit target for hit testing. An empty name or value gets
+ * a placeholder: a box with no text, so it can still be edited in place.
+ * Strings and text widths are injected: no DOM, no canvas.
  */
 import type { Drawing, Note, Part, Selection } from "../model";
 import { placed } from "../symbols";
