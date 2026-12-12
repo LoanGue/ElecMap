@@ -1,3 +1,5 @@
+import { ElecMapError } from "../core/errors";
+
 /** Solves one step equation: right-hand side, Newton guess, time. */
 export type Solve = (b: number[], guess: readonly number[], t: number) => number[];
 
@@ -25,6 +27,11 @@ export type StepMethod = "gear2" | "trap" | "euler";
 
 /** Largest step ratio `hₙ₊₁/hₙ` for which variable-step BDF2 stays zero-stable (bound 1 + √2). */
 const MAX_BDF2_RATIO = 2;
+/** Halvings of a step that does not converge, down to `2⁻²⁰` of it. */
+const MAX_BISECTIONS = 20;
+
+const noConvergence = (e: unknown) => e instanceof ElecMapError && e.code === "NO_CONVERGENCE";
+
 /**
  * Fractions of the step reached by the sub-steps of a (re)start: a backward Euler sub-step
  * to `10⁻³`, then sub-steps of the method doubling up to `0.512`, then the rest.
@@ -44,6 +51,9 @@ const START = Array.from({ length: 10 }, (_, i) => 1e-3 * 2 ** i);
  * energy, and repeated at every breakpoint it dominates the error of `"gear2"`.
  * `"gear2"` uses the variable-step BDF2 formula, and falls back to backward Euler when the
  * step grows by more than {@link MAX_BDF2_RATIO}.
+ *
+ * A step whose Newton solve does not converge (a regenerative switching faster than the
+ * step) is retried with backward Euler, halved up to {@link MAX_BISECTIONS} times.
  */
 export function integrate(
   model: StepModel,
@@ -77,6 +87,18 @@ export function integrate(
     return model.solver((1 + 2 * w) / ((1 + w) * dt), 1)(rhs, x, t);
   };
 
+  // Backward Euler over [t0, t], halving the steps that do not converge.
+  const bisect = (t0: number, t: number, x: number[], q: number[], depth: number): number[] => {
+    try {
+      return euler(t, t - t0, x, q);
+    } catch (e) {
+      if (!noConvergence(e) || depth >= MAX_BISECTIONS) throw e;
+      const tm = (t0 + t) / 2;
+      const xm = bisect(t0, tm, x, q, depth + 1);
+      return bisect(tm, t, xm, model.charge(xm), depth + 1);
+    }
+  };
+
   const xs = [x0];
   const qs = [q0];
   let dtPrev = 0;
@@ -89,7 +111,7 @@ export function integrate(
     const q = qs[k - 1] as number[];
     const start = k === 1 || (restart[k - 1] ?? false);
     let next: number[];
-    if (method !== "euler" && start) {
+    const restartStep = () => {
       let f = START[0] as number;
       let hPrev = f * dt;
       let qPrev = q;
@@ -104,12 +126,21 @@ export function integrate(
             : bdf2(tg, hg, hg / hPrev, next, qg, qPrev);
         [hPrev, qPrev, f] = [hg, qg, g];
       }
-    } else if (method === "trap") {
-      next = trap(t0, t, dt, x, q);
-    } else if (method === "gear2" && !start && dt <= MAX_BDF2_RATIO * dtPrev) {
-      next = bdf2(t, dt, dt / dtPrev, x, q, qs[k - 2] as number[]);
-    } else {
-      next = euler(t, dt, x, q);
+      return next;
+    };
+    const step = () => {
+      if (method !== "euler" && start) return restartStep();
+      if (method === "trap") return trap(t0, t, dt, x, q);
+      if (method === "gear2" && !start && dt <= MAX_BDF2_RATIO * dtPrev)
+        return bdf2(t, dt, dt / dtPrev, x, q, qs[k - 2] as number[]);
+      return euler(t, dt, x, q);
+    };
+    try {
+      next = step();
+    } catch (e) {
+      // A switching (positive feedback) faster than the step: resolve it in sub-steps.
+      if (!noConvergence(e)) throw e;
+      next = bisect(t0, t, x, q, 0);
     }
     xs.push(next);
     qs.push(model.charge(next));
