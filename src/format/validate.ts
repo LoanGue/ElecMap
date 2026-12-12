@@ -2,6 +2,7 @@ import { COMPONENT_CATALOG } from "./catalog";
 import type { NumberConstraint } from "./catalog";
 import { parseExpression, probesOf } from "./expression";
 import type { Expr } from "./expression";
+import { opampIssues } from "./validate-opamp";
 import type { ComponentJSON, NodeName } from "./types";
 
 /** Severity of a {@link ValidationIssue}. Errors prevent compilation. */
@@ -332,15 +333,8 @@ export function validateCircuit(input: unknown, ground = "0"): ValidationIssue[]
         }
       }
     }
-    if (c.type === "opamp" && (c.vpos !== undefined || c.vneg !== undefined)) {
-      if (!(c.vpos !== undefined && c.vneg !== undefined && c.vpos > c.vneg)) {
-        error("INVALID_VALUE", `${c.id}: vpos and vneg go together, with vpos > vneg`, {
-          componentId: c.id,
-        });
-      }
-    }
-    if (c.type === "opamp" && c.ic !== undefined && c.vpos === undefined) {
-      error("INVALID_VALUE", `${c.id}: ic needs the rails vpos and vneg`, { componentId: c.id });
+    if (c.type === "opamp") {
+      for (const m of opampIssues(c)) error("INVALID_VALUE", m, { componentId: c.id });
     }
     if (c.type === "coupling") {
       const [a, b] = c.inductors;
