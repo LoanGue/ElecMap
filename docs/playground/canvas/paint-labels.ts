@@ -44,11 +44,12 @@ function inkOf(t: TextItem, palette: Palette): string {
   return t.owner.role === "value" ? palette.muted : palette.fg;
 }
 
-/** Text items in order; a label's text sits in its tag, its box. */
+/** Text items in order, placeholders skipped; a label's text sits in its tag, its box. */
 export function texts(ctx: Ctx2D, { text = [], palette, camera }: PaintInput): void {
   if (text.length === 0) return;
   ctx.textBaseline = "alphabetic";
   for (const t of text) {
+    if (t.placeholder) continue;
     if (t.owner.kind === "label") {
       const b = t.box;
       ctx.beginPath();

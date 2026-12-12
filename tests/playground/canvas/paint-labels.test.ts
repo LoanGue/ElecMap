@@ -109,6 +109,24 @@ describe("canvas labels and text", () => {
     expect(run(texts, bare).calls).toEqual([]);
   });
 
+  it("paints nothing for the placeholder of an empty name or value", () => {
+    const base = input();
+    const d = {
+      ...emptyDrawing(),
+      parts: [{ id: "D1", kind: "diode" as const, x: 0, y: 0, dir: "right" as const, value: "" }],
+    };
+    base.text = sceneText(d, base.scene, {
+      labelOf: (p) => ({ name: p.id, value: p.value }),
+      measure: (s) => s.length * 7,
+    });
+    expect(base.text.some((t) => t.placeholder)).toBe(true);
+    expect(
+      run(texts, base)
+        .named("fillText")
+        .map((c) => c.args[0]),
+    ).toEqual(["D1"]);
+  });
+
   it("writes notes in fg with no tag box", () => {
     const base = input();
     const d = { ...emptyDrawing(), notes: [{ x: 2, y: 3, text: "Stage 1" }] };
