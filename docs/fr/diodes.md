@@ -263,7 +263,7 @@ try {
 }
 ```
 
-En transitoire, un pas qui ne converge pas lève `NO_CONVERGENCE` avec `details.time` ; un `tStep` plus petit règle généralement le problème.
+En transitoire, un pas qui ne converge pas est résolu à nouveau en sous-pas d'Euler implicite, divisés par deux jusqu'à 20 fois. Ce n'est que si eux aussi échouent qu'il lève `NO_CONVERGENCE` avec `details.time` : un `tStep` plus petit n'aiderait pas, et la cause tient d'ordinaire au modèle (réaction positive sans dynamique, AOP sans `GBW`).
 
 ## Limites
 
