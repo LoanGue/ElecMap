@@ -42,7 +42,8 @@ export function dcPanel(c: ElecMap, { t, selected, shown }: PanelContext): strin
     .join("");
   const notes = [
     op.iterations > 0 ? t.newton(op.iterations) : t.linear,
-    ...(op.gminUsed ? [t.gmin] : []),
+    // Non-linear circuits keep gmin; linear ones return the gmin → 0 limit.
+    ...(op.gminUsed ? [op.iterations > 0 ? t.gminKept : t.gmin] : []),
   ];
   return `
 <div class="pg-grid2">

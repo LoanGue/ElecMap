@@ -63,6 +63,14 @@ describe("playground DC panel", () => {
     expect(html).toContain(` · ${STRINGS.en.gmin}</p>`);
   });
 
+  it("notes the kept gmin, not the gmin → 0 limit, on a non-linear floating island", () => {
+    // The diode makes the circuit non-linear: the solver keeps gmin to ground there.
+    const html = panel(`${DIODE}C1 a m 1u\nR2 m n 1k\n`);
+    expect(html).toMatch(/Newton-Raphson: \d+ iterations? · /);
+    expect(html).toContain(` · ${STRINGS.en.gminKept}</p>`);
+    expect(html).not.toContain(STRINGS.en.gmin);
+  });
+
   it("rounds a balance of numerical noise to zero", () => {
     for (const id of ["common-emitter", "wheatstone"]) {
       const example = EXAMPLES.find((e) => e.id === id);
