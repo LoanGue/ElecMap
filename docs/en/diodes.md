@@ -263,7 +263,7 @@ try {
 }
 ```
 
-In a transient, a step that does not converge throws `NO_CONVERGENCE` with `details.time`; a smaller `tStep` usually fixes it.
+In a transient, a step that does not converge is solved again in backward-Euler sub-steps, halved up to 20 times. Only when those fail too does it throw `NO_CONVERGENCE` with `details.time`: a smaller `tStep` would not help, and the cause is usually the model (positive feedback without dynamics, an op-amp without `GBW`).
 
 ## Limitations
 
