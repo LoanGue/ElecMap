@@ -111,6 +111,16 @@ describe("canvas scene text", () => {
     ]);
   });
 
+  it("moves a MOSFET's lines right of its bulk lead when the bulk is its own node", () => {
+    const p: Part = { id: "M1", kind: "nmos", x: 0, y: 0, dir: "right", value: "NMOS" };
+    const d = { ...emptyDrawing(), parts: [p] };
+    const info = (nodes: string[]) =>
+      new Map([["M1", { id: "M1", type: "mosfet", polarity: "nmos", nodes } as never]]);
+    const xs = (nodes: string[]) => texts(d, plain, { info: info(nodes) }).map((i) => i.x);
+    expect(xs(["d", "g", "s", "s"])).toEqual([22, 22]);
+    expect(xs(["d", "g", "s", "b"])).toEqual([50, 50]);
+  });
+
   it("boxes a label's whole tag above its marker", () => {
     const d: Drawing = { ...emptyDrawing(), labels: [{ x: 6, y: 4, name: "out" }] };
     expect(texts(d)).toEqual([

@@ -9,7 +9,7 @@
  */
 import type { Drawing, Note, Part, Selection } from "../model";
 import { placed } from "../symbols";
-import type { Outline, Scene } from "./scene";
+import type { Outline, Scene, SymbolItem } from "./scene";
 import { CELL } from "./sprites";
 
 /** Font of a text item; the painter maps it to a CSS font. */
@@ -113,9 +113,14 @@ const r = (n: number): number => Math.round(n * 100) / 100;
 /** Width of a placeholder box, in world pixels: four 12 px characters or so. */
 export const PLACEHOLDER_WIDTH = 4 * VALUE_FONT.size;
 
+/** Label shift (grid units) of a MOSFET with a bulk lead: layout.ts puts it at 2.8, not 1.4. */
+const BULK_SHIFT = 1.4;
+
 /** Baseline anchors (grid units) of a part's name and value, as `renderSvg` draws them. */
-function anchors(p: Part, both: boolean) {
-  const { x, y, align } = placed(p, ["a", "b", "c"], undefined).labelAt;
+function anchors(p: Part, both: boolean, bulk: boolean) {
+  const at = placed(p, ["a", "b", "c"], undefined).labelAt;
+  const { y, align } = at;
+  const x = at.x + (bulk ? BULK_SHIFT : 0);
   const line = NAME_FONT.size / CELL;
   // Op-amp and horizontal lines keep their place when the other line is empty.
   if (p.kind === "opamp")
@@ -139,9 +144,10 @@ function box(x: number, y: number, width: number, align: TextItem["align"], f: T
  * the part goes one line below the name (value) or above the value (name),
  * not on top of the shown line; under or over a part, lines have fixed places.
  */
-function partText(p: Part, hl: boolean, opts: TextOptions): TextItem[] {
+function partText(p: Part, sym: SymbolItem | undefined, opts: TextOptions): TextItem[] {
+  const hl = sym?.hl ?? false;
   const { name, value } = opts.labelOf(p);
-  const a = anchors(p, name !== "" && value !== "");
+  const a = anchors(p, name !== "" && value !== "", sym?.key.variant === "bulk");
   const line = NAME_FONT.size / CELL;
   if (a.align === "start" && value === "") a.value = { x: a.name.x, y: a.name.y + line };
   else if (a.align === "start" && name === "") a.name = { x: a.value.x, y: a.value.y - line };
@@ -205,9 +211,9 @@ function noteText(item: Note, index: number, opts: TextOptions): TextItem[] {
 
 /** Text items of `d`, its highlight flags taken from its scene `s`. */
 export function sceneText(d: Drawing, s: Scene, opts: TextOptions): TextItem[] {
-  const hl = new Map(s.symbols.map((q) => [q.id, q.hl]));
+  const symbols = new Map(s.symbols.map((q) => [q.id, q]));
   return [
-    ...d.parts.flatMap((p) => partText(p, hl.get(p.id) ?? false, opts)),
+    ...d.parts.flatMap((p) => partText(p, symbols.get(p.id), opts)),
     ...s.labels.flatMap((m) => {
       const l = d.labels[m.index];
       return l ? [labelText(l.name, m, opts)] : [];
