@@ -1,5 +1,6 @@
 import type { ComponentJSON } from "../format/types";
 import type { ComponentModel, LoadContext } from "./models";
+import { loadPole } from "./opamp-pole";
 
 type OpAmp = Extract<ComponentJSON, { type: "opamp" }>;
 
@@ -42,6 +43,11 @@ export function limiterInverse(r: number): { z: number; dz: number } {
   return { z: Math.sign(r) * (Z_KNEE + (a - R_KNEE) / SLOPE_KNEE), dz: 1 / SLOPE_KNEE };
 }
 
+/** Time constant `1/ωp = A / (2π·GBW)` of the dominant pole (s), `0` without GBW. */
+export function poleTime(c: OpAmp): number {
+  return c.gbw === undefined ? 0 : (c.gain ?? IDEAL_RAIL_GAIN) / (2 * Math.PI * c.gbw);
+}
+
 const at = (ctx: LoadContext, i: number): number => (i < 0 ? 0 : (ctx.x[i] as number));
 
 /**
@@ -61,10 +67,12 @@ function kick(c: OpAmp, ctx: LoadContext, left: number): number {
  * - ideal: `V+ − V− = 0`;
  * - finite gain: `Vout·(1 + s/ωp) − A·(V+ − V−) = 0`, `ωp = 2π·GBW / A`.
  *
- * With rails, a second unknown `y` (the `":sat"` branch) is the gain stage
- * output, limited between the rails before the dominant pole:
+ * With rails, a second unknown `y` (the `":sat"` branch) drives the output:
  * - row `k`:     `Vout·(1 + s/ωp) − y = 0` (linear, `Vout = y` without GBW);
- * - row `k + 1`: `y = mid + half·L(A·(V+ − V−) / half)`, solved by Newton in the
+ * - with GBW, row `k + 1` is the pole drive of {@link loadPole}: the limiter acts
+ *   after the pole, so the output follows the linear response up to a rail, stops
+ *   there and leaves it at once (no windup); `y` is stored as `y − mid`;
+ * - without GBW, row `k + 1`: `y = mid + half·L(A·(V+ − V−) / half)`, solved by Newton in the
  *   inverse form `V+ − V− = (half / A)·L⁻¹((y − mid) / half)`, which converges
  *   in negative feedback. Each Newton solve first holds `y` at its previous
  *   value, then restarts from the open-loop response to the inputs found, so
@@ -91,7 +99,7 @@ export const opampModel: ComponentModel<OpAmp> = {
       ctx.addG(k, ip, -gain);
       ctx.addG(k, im, gain);
     }
-    if (c.gbw !== undefined) ctx.addC(k, out, gain / (2 * Math.PI * c.gbw));
+    if (c.gbw !== undefined) ctx.addC(k, out, poleTime(c));
   },
   current: (c, ctx) => ({ terms: [{ index: ctx.branch(c.id), g: 1, c: 0 }], sources: [] }),
   load(c, ctx) {
@@ -101,28 +109,38 @@ export const opampModel: ComponentModel<OpAmp> = {
     const [ip, im] = c.nodes.map((n) => ctx.node(n)) as [number, number, number];
     const row = ctx.branch(c.id) + 1;
     const s = ctx.state;
-    let y = at(ctx, row);
+    // With GBW the unknown is `y − mid` (see loadPole), and row `k` gets `+ mid`.
+    const offset = c.gbw === undefined ? 0 : mid;
+    if (offset) ctx.addB(row - 1, offset);
+    let y = at(ctx, row) + offset;
     if (s && ctx.first) s["kick"] = kick(c, ctx, s["kick"] ?? 0);
     if (s?.["kick"]) {
       // Output held at its initial value while the state charges.
       ctx.addJ(row, row, 1);
-      ctx.addB(row, c.ic as number);
+      ctx.addB(row, (c.ic as number) - offset);
       return;
     }
     if (s && ctx.first) {
       // Hold the stage output, to see the inputs it gives.
       ctx.addJ(row, row, 1);
-      ctx.addB(row, ctx.initial ? mid : y);
+      ctx.addB(row, (ctx.initial ? mid : y) - offset);
       s["seed"] = 1;
       ctx.limited();
       return;
     }
-    if (s?.["seed"]) {
+    const vd = at(ctx, ip) - at(ctx, im);
+    const seeded = !!s?.["seed"];
+    if (s && seeded) {
       s["seed"] = 0;
-      y = mid + half * limiter((gain * (at(ctx, ip) - at(ctx, im))) / half);
+      y = mid + half * limiter((gain * vd) / half);
       ctx.limited();
     }
-    const vd = at(ctx, ip) - at(ctx, im);
+    if (c.gbw !== undefined) {
+      const out = ctx.node(c.nodes[2]);
+      // A seed is the output the open-loop response would reach.
+      loadPole(ctx, { ip, im, out }, row, rails, seeded ? y : at(ctx, out));
+      return;
+    }
     const { z, dz } = limiterInverse((y - mid) / half);
     const f = (half / gain) * z;
     const df = dz / gain;
