@@ -86,7 +86,7 @@ export function integrate(
   const xs = [x0];
   const qs = [q0];
   let dtPrev = 0;
-  let damped = false; // the previous step of "trap" was damped at a rail (see trapRegime)
+  let damped = false; // the previous step of "trap" was damped at a rail (see StepModel.regime)
   for (let k = 1; k < times.length; k++) {
     const t0 = times[k - 1] as number;
     const t = times[k] as number;
