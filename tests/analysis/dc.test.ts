@@ -109,6 +109,24 @@ describe("DC operating point", () => {
   });
 
   it.each([
+    ["1e18", "1", "1"],
+    ["1e25", "1e3", "1e-20"],
+  ])(
+    "solves and centres two floating islands of %s and %s ohms coupled by a gain of %s (#276)",
+    (r1, r2, g) => {
+      const net = `V1 in 0 5; R0 in 0 1k; C1 in m 1u; I1 m n 1u; R1 m n ${r1}; C2 in p 1u; R2 p q ${r2}; G1 p q m n ${g}`;
+      const op = new ElecMap(net.split("; ").join(String.fromCharCode(10))).operatingPoint();
+      const vmn = -1e-6 * Number(r1);
+      // G1 drives -g·V(m, n) through R2 from p to q.
+      const half = (-Number(g) * vmn * Number(r2)) / 2;
+      expect(op.voltage("m", "n") / vmn).toBeCloseTo(1, 9);
+      expect(op.voltage("p") / half).toBeCloseTo(1, 9);
+      expect(op.voltage("q") / -half).toBeCloseTo(1, 9);
+      expect(op.voltage("n") / -op.voltage("m")).toBeCloseTo(1, 9);
+    },
+  );
+
+  it.each([
     ["1e15", "C2 c 0 1u"],
     ["1e18", "C2 c 0 1u"],
     ["1e18", "C1 a b 1u; R2 b c 1k; C2 c 0 1u"],
