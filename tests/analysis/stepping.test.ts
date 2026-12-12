@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ElecMapError } from "../../src/core/errors";
 import { derivatives, integrate } from "../../src/analysis/stepping";
 import type { StepMethod, StepModel, TimeGrid } from "../../src/analysis/stepping";
 
@@ -57,5 +58,48 @@ describe("step integration", () => {
     const xs = grid.times.map((t) => [t * t]);
     const dx = derivatives(xs, grid, [0]).map((d) => d[0] as number);
     [0, 1, 6, 8, 10].forEach((v, k) => expect(dx[k]).toBeCloseTo(v, 12));
+  });
+});
+
+describe("steps that do not converge", () => {
+  /**
+   * `x' + x = 0` whose solver throws `code` for steps longer than `maxDt`; with `at`, only
+   * for the steps that contain that instant, so the halvings stay few.
+   */
+  const failing = (
+    code: "NO_CONVERGENCE" | "SINGULAR_MATRIX",
+    maxDt: number,
+    at?: number,
+  ): StepModel => ({
+    solver: (a, alpha) => (b, _guess, t) => {
+      const inside = at === undefined || (t - 1 / a < at && at < t);
+      if (inside && 1 / a > maxDt) throw new ElecMapError(code, "no step");
+      return [(b[0] as number) / (a + alpha)];
+    },
+    charge: (x) => [...x],
+    mulG: (x) => [...x],
+    rhsAt: () => [0],
+  });
+  const grid: TimeGrid = { times: [0, 0.1], restart: [false, false] };
+
+  it("are solved again in halved backward-Euler sub-steps", () => {
+    const xs = integrate(failing("NO_CONVERGENCE", 0.01), "trap", grid, [1], [1], 0.1);
+    // Four halvings: 16 Euler sub-steps of 0.1/16.
+    expect(xs[1]?.[0]).toBeCloseTo((1 + 0.1 / 16) ** -16, 12);
+  });
+
+  it("rethrow other errors and give up after 20 halvings", () => {
+    const run = (model: StepModel) => () => integrate(model, "euler", grid, [1], [1], 0.1);
+    expect(run(failing("SINGULAR_MATRIX", 0.01))).toThrow(
+      expect.objectContaining({ code: "SINGULAR_MATRIX" }),
+    );
+    // The sub-step around t = 0.1/3 is 0.1·2⁻ⁿ after n halvings: it fits under 1.01·0.1·2⁻²⁰
+    // at the 20th halving, the last one allowed, but not under 1.01·0.1·2⁻²¹.
+    const model = (n: number) => failing("NO_CONVERGENCE", 0.1 * 2 ** -n * 1.01, 0.1 / 3);
+    expect(run(model(21))).toThrow(expect.objectContaining({ code: "NO_CONVERGENCE" }));
+    expect(integrate(model(20), "euler", grid, [1], [1], 0.1)[1]?.[0]).toBeCloseTo(
+      Math.exp(-0.1),
+      2,
+    );
   });
 });
