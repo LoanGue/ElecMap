@@ -71,7 +71,8 @@ function kick(c: OpAmp, ctx: LoadContext, left: number): number {
  * - row `k`:     `Vout·(1 + s/ωp) − y = 0` (linear, `Vout = y` without GBW);
  * - with GBW, row `k + 1` is the pole drive of {@link loadPole}: the limiter acts
  *   after the pole, so the output follows the linear response up to a rail, stops
- *   there and leaves it at once (no windup); `y` is stored as `y − mid`;
+ *   there and leaves it at once (no windup); `y` is stored as `y − mid`; with
+ *   `sr`, the drive is clamped so that the output moves no faster than `sr`;
  * - without GBW, row `k + 1`: `y = mid + half·L(A·(V+ − V−) / half)`, solved by Newton in the
  *   inverse form `V+ − V− = (half / A)·L⁻¹((y − mid) / half)`, which converges
  *   in negative feedback. Each Newton solve first holds `y` at its previous
@@ -138,7 +139,9 @@ export const opampModel: ComponentModel<OpAmp> = {
     if (c.gbw !== undefined) {
       const out = ctx.node(c.nodes[2]);
       // A seed is the output the open-loop response would reach.
-      loadPole(ctx, { ip, im, out }, row, rails, seeded ? y : at(ctx, out));
+      // A slew limit only matters while the output moves: in DC it would only slow Newton.
+      const limit = c.sr === undefined || !ctx.transient ? undefined : c.sr * poleTime(c);
+      loadPole(ctx, { ip, im, out }, row, rails, seeded ? y : at(ctx, out), limit);
       return;
     }
     const { z, dz } = limiterInverse((y - mid) / half);

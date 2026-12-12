@@ -202,6 +202,14 @@ const big = new ElecMap(x10(2)).transient({ tStop: 110e-6, tStep: 10e-9 });
 [Math.max(...big.voltage("out")), at(big, 102.6e-6)]; // [15, 5.4939]   15·e^(−1,6/1,59) = 5,49
 ```
 
+Avec `SR=v` (JSON `sr`, en V/s, avec `GBW` et les rails uniquement), la sortie ne varie pas plus vite que `v`, comme le permet la vitesse de balayage d'un AOP réel. Le même échelon de 2 V, qui atteint 15 V en moins d'une microseconde ci-dessus, monte alors en rampe à environ 1 V/µs. La pente est atteinte progressivement, elle reste donc un peu sous `v` (0,99 V/µs ici), et les petits signaux ne changent pas :
+
+```ts
+const limited = x10(2).replace("VSAT=15", "VSAT=15 SR=1meg");
+const ramp = new ElecMap(limited).transient({ tStop: 30e-6, tStep: 10e-9 });
+[at(ramp, 6e-6), at(ramp, 11e-6), at(ramp, 20e-6)]; // [4.9789, 9.9376, 14.9998]
+```
+
 - Un AOP qui bascule par réaction positive (comparateur à hystérésis, astable) avec `GBW` se simule de préférence avec `gear2` ou `euler`, ou avec un pas bien inférieur à `1/(2π·GBW)` : un pas trapézoïdal beaucoup plus long que le pôle oscille à chaque basculement.
 - Un pas de temps dont la résolution de Newton ne converge pas, comme un basculement régénératif plus rapide que le pas, est résolu à nouveau en sous-pas d'Euler implicite, divisés par deux autant que nécessaire.
 

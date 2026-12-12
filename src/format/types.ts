@@ -209,6 +209,11 @@ export interface OpAmpJSON extends ComponentBase {
   /** Negative output rail (V). */
   vneg?: number;
   /**
+   * Slew rate (V/s), with `gbw` and the rails only: the output moves no faster
+   * than `sr`, however large the input step.
+   */
+  sr?: number;
+  /**
    * Output at the start of a transient (V), with rails only. It moves the
    * circuit off an unstable equilibrium, so that an oscillator starts.
    */

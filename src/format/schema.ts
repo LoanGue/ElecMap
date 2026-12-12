@@ -165,6 +165,7 @@ export const CIRCUIT_SCHEMA = {
             gbw: positive,
             vpos: finite,
             vneg: finite,
+            sr: positive,
             ic: finite,
           }),
           component("coupling", ["inductors", "k"], {
