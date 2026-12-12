@@ -210,8 +210,22 @@ const ramp = new ElecMap(limited).transient({ tStop: 30e-6, tStep: 10e-9 });
 [at(ramp, 6e-6), at(ramp, 11e-6), at(ramp, 20e-6)]; // [4.9789, 9.9376, 14.9998]
 ```
 
-- An op-amp switching by positive feedback (a comparator with hysteresis, an astable) with `GBW` is best simulated with `gear2` or `euler`, or a step well below `1/(2π·GBW)`: a trapezoidal step much longer than the pole rings at each switching.
 - A time step whose Newton solve does not converge, such as a regenerative switching faster than the step, is solved again in backward-Euler sub-steps, halved as needed.
+
+The clamp of a rail is a mode much faster than the step, which the trapezoidal rule leaves ringing. With `trap`, a step that starts on a rail, or whose trapezoidal result reaches or leaves one, therefore takes the BDF2 formula of `gear2`, and the first step back between the rails restarts with short sub-steps. An astable whose pole `A/(2π·GBW)` = 1.6 µs is far shorter than the 10 µs step switches as cleanly as with `gear2`, without overshoot (960 sign changes and a wrong period before):
+
+```ts
+const astable = `R1 out p 10k
+R2 p 0 10k
+R3 out m 10k
+C1 m 0 100n
+X1 p m out OPAMP GAIN=1e5 GBW=10Meg VSAT=15 IC=15`;
+const out = new ElecMap(astable)
+  .transient({ tStop: 20e-3, tStep: 1e-5, method: "trap" })
+  .voltage("out");
+const swings = out.filter((v, i) => i > 0 && Math.sign(v) !== Math.sign(out[i - 1])).length;
+[Math.max(...out.map(Math.abs)).toFixed(3), swings]; // ["15.001", 18]   9 periods of 2RC·ln 3 = 2.2 ms
+```
 
 ### Starting an oscillator
 
