@@ -168,7 +168,7 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
       if (!r) {
         throw new ElecMapError(
           "NO_CONVERGENCE",
-          `Transient analysis did not converge at t = ${t} s (try a smaller tStep)`,
+          `Transient analysis did not converge at t = ${t} s, even in sub-steps of the time step`,
           { time: t },
         );
       }
