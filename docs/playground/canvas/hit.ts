@@ -1,6 +1,7 @@
 /**
  * Hit testing of the canvas editor: what lies under the pointer, in priority
- * order text, label, pin, ground, wire, part body. Works in world pixels on
+ * order text, label, pin, ground, wire, placeholder of an empty name or value,
+ * part body. Works in world pixels on
  * the geometry already computed for painting (scene and text items), with a
  * tolerance fixed in screen pixels: `tolPx / scale` in world pixels, so a
  * wire is as easy to catch at any zoom. Pure, no DOM.
@@ -118,7 +119,7 @@ export function hitTest(
 ): Hit | undefined {
   const { drawing: d, scene: s } = input;
   const tol = TOLERANCE[pointer] / scale;
-  const text = last(input.text, (t) => inside(at, t.box));
+  const text = last(input.text, (t) => !t.placeholder && inside(at, t.box));
   if (text) return { kind: "text", owner: text.owner };
   const label = nearest(s.labels, (l) => gap(at, l), tol);
   if (label) return { kind: "label", index: label.index };
@@ -132,6 +133,9 @@ export function hitTest(
     const q = project(at, wire);
     return { kind: "wire", at: { x: q.x / CELL, y: q.y / CELL } };
   }
+  // Invisible: it must not take a click meant for anything drawn.
+  const empty = last(input.text, (t) => t.placeholder === true && inside(at, t.box));
+  if (empty) return { kind: "text", owner: empty.owner };
   const part = last(d.parts, (p) => inside(at, bodyBox(p), tol));
   return part && { kind: "part", id: part.id };
 }

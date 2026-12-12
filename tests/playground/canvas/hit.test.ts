@@ -156,6 +156,15 @@ describe("canvas hit testing", () => {
     expect(hitTest(twin, { x: 60, y: 0 }, 1)).toEqual({ kind: "part", id: "R2" });
   });
 
+  it("reaches an empty value through its placeholder, under anything drawn", () => {
+    const D1: Part = { id: "D1", kind: "diode", x: 0, y: 0, dir: "right", value: "" };
+    // The placeholder box spans x 16..64, y 25..40; a wire runs along y = 30 from x = 60.
+    const d = input({ parts: [D1], wires: [{ x1: 3, y1: 1.5, x2: 6, y2: 1.5 }] });
+    const value = { kind: "text", owner: { kind: "part", id: "D1", role: "value" } };
+    expect(hitTest(d, { x: 30, y: 35 }, 1)).toEqual(value);
+    expect(hitTest(d, { x: 62, y: 30 }, 1)).toMatchObject({ kind: "wire" });
+  });
+
   it("finds nothing on an empty drawing", () => {
     expect(hitTest(input({}), { x: 0, y: 0 }, 1)).toBeUndefined();
     expect(hitTest(input({}), { x: 0, y: 0 }, 0.1, "touch")).toBeUndefined();
