@@ -13,6 +13,7 @@ import type { ResponseOptions, StepMetrics, TimeResponse } from "./response";
 import { defaultDuration, impulseResponseOf, simulateResponse, stepMetrics } from "./response";
 import type { Signal } from "./waveforms";
 import { centreOnHiddenRoots, interpolatePolynomial } from "./interpolation";
+import { checkAgainstSolves, magnitudeScale, solveAt } from "./transfer-check";
 import { voltageRatio } from "./voltage-input";
 
 // ------------------------------------------------------------------ specs
@@ -133,7 +134,12 @@ export function computeRational(
   ({ result, sigma } = centreOnHiddenRoots(result, sigma, (r) =>
     interpolate(system, b, form, values, r),
   ));
-  return new Rational(result.num.scaleVariable(1 / sigma), result.den.scaleVariable(1 / sigma));
+  const rational = new Rational(
+    result.num.scaleVariable(1 / sigma),
+    result.den.scaleVariable(1 / sigma),
+  );
+  checkAgainstSolves(rational, sigma, (s) => solveAt(system, b, form, values, s));
+  return rational;
 }
 
 /** Frequency scale (rad/s) estimated from the ratio of static to dynamic entries. */
@@ -208,24 +214,6 @@ function interpolate(
     "SINGULAR_MATRIX",
     "The circuit equations are singular for every frequency (check for floating parts or ideal loops)",
   );
-}
-
-/** Size of the terms entering a linear form, to detect outputs that cancel exactly. */
-function magnitudeScale(
-  form: LinearForm,
-  x: readonly Complex[],
-  s: Complex,
-  values: SourceValues,
-  system: MnaSystem,
-): number {
-  let acc = 0;
-  for (const t of form.terms) {
-    acc += new Complex(t.g + s.re * t.c, s.im * t.c).abs() * (x[t.index] as Complex).abs();
-  }
-  for (const { id, factor } of form.sources) {
-    acc += Math.abs(factor) * Complex.from(values(system.circuit.component(id))).abs();
-  }
-  return acc;
 }
 
 /**

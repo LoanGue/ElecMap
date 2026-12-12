@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ElecMap } from "../../src";
+import { ElecMap, ElecMapError } from "../../src";
 import { interpolatePolynomial, probeRadii } from "../../src/analysis/interpolation";
+import { checkAgainstSolves } from "../../src/analysis/transfer-check";
 import { Complex } from "../../src/math/complex";
+import { Polynomial } from "../../src/math/polynomial";
+import { Rational } from "../../src/math/rational";
 
 const rel = (a: number, b: number) => Math.abs(a - b) / Math.abs(b);
 // One interpolation circle resolves poles a spread S apart to about ε·√S.
@@ -44,6 +47,32 @@ describe("transfer functions whose coefficients span many decades", () => {
     },
   );
 
+  it.each([
+    [1e12, { current: "C1" }],
+    [1e12, ["in", "a"]],
+    [1e13, "out"],
+    [1e20, "out"],
+  ] as const)(
+    "rejects the band-pass with R = %d, whose pole spread exceeds double precision (#283)",
+    (R, output) => {
+      const m = new ElecMap(`V1 in 0 AC 1\nL1 in a 1\nC1 a out 1\nR1 out 0 ${R}`);
+      let error: unknown;
+      try {
+        m.transferFunction(output as never);
+      } catch (e) {
+        error = e;
+      }
+      expect(error).toBeInstanceOf(ElecMapError);
+      const { code, message, details } = error as ElecMapError;
+      expect(code).toBe("UNSUPPORTED");
+      expect(message).toMatch(/spread .* double precision/);
+      expect(details).toMatchObject({
+        omega: expect.any(Number),
+        relativeError: expect.any(Number),
+      });
+    },
+  );
+
   // Regression guard: this case of #160 already passed after #278.
   it("adds no spurious zeros to a divider probed through 10 MΩ / 1 pF", () => {
     const m = new ElecMap(`V1 in 0 AC 1\nRsh in a 1\nRl a 0 10\nR2 a b 10meg\nC1 b 0 1p`);
@@ -83,5 +112,34 @@ describe("interpolated coefficients", () => {
     expect(probeRadii([1e-10], 1, [1])).toEqual([1e-22, 100]);
     expect(probeRadii([], 1e3, [1e3])).toEqual([1e-9, 1e15]);
     expect(probeRadii([1e-10], 1, [1, 1e-22, 100])).toEqual([]);
+  });
+});
+
+describe("check against direct solves", () => {
+  // H(s) = 1 / (1 + s), checked on the grid around σ = 1.
+  const h = new Rational(Polynomial.constant(1), new Polynomial([1, 1]));
+  const exact = (s: Complex) => ({ y: h.evaluate(s), scale: 1 });
+
+  it("accepts a function within 1 % of the solves", () => {
+    expect(() =>
+      checkAgainstSolves(h, 1, (s) => ({ y: exact(s).y.mul(1.005), scale: 1 })),
+    ).not.toThrow();
+  });
+
+  it("rejects a function 2 % away, with the frequency in details", () => {
+    let error: unknown;
+    try {
+      checkAgainstSolves(h, 1, (s) => ({ y: exact(s).y.mul(1.02), scale: 0 }));
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(ElecMapError);
+    expect((error as ElecMapError).details).toMatchObject({ omega: expect.any(Number) });
+  });
+
+  it("skips singular and non-finite solves", () => {
+    expect(() => checkAgainstSolves(h, 1, () => undefined)).not.toThrow();
+    const nan = { y: new Complex(Number.NaN, 0), scale: 1 };
+    expect(() => checkAgainstSolves(h, 1, () => nan)).not.toThrow();
   });
 });

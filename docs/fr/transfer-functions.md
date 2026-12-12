@@ -10,7 +10,7 @@ Une fonction de transfert H(s) relie une sortie (une tension, un courant) à une
 ## Obtenir H(s)
 
 ```ts
-import { ElecMap } from "elecmap";
+import { ElecMap, ElecMapError } from "elecmap";
 
 const filter = new ElecMap(`
 V1 in 0 AC 1
@@ -185,6 +185,27 @@ overdamped.order; // 2
 overdamped.poles().map(String); // ["-1.00000006828e-12", "-999999.956831"]   (rad/s)
 overdamped.qFactor(); // 1.0000000557e-9
 ```
+
+Au-delà de ce que la double précision résout, la fonction est comparée à des résolutions directes du circuit, et un écart lève `UNSUPPORTED` au lieu de renvoyer une fonction privée d'un pôle. Avec `R = 10t`, le passe-bande `R·s / (1 + R·s + s²)` a des pôles à 26 décades l'un de l'autre :
+
+```ts
+try {
+  new ElecMap(`
+V1 in 0 AC 1
+L1 in a 1
+C1 a out 1
+R1 out 0 10t
+`).transferFunction("out");
+} catch (e) {
+  if (e instanceof ElecMapError) {
+    e.code; // "UNSUPPORTED"
+    e.message; // "The poles and zeros of this transfer function spread over more decades than one interpolation circle resolves in double precision: at ω = 1.37e+11 rad/s the interpolated function is 1.4 % away from the circuit. Scale the component values closer together."
+    e.details?.relativeError; // 0.0137177091989
+  }
+}
+```
+
+La vérification porte sur les sorties qu'une résolution directe distingue : un courant que l'analyse AC renvoie elle-même nul (ici `I(C1)` avec `R = 10t`) lui échappe.
 
 ### Avertissement de réaction positive
 
