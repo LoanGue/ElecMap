@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ElecMap, ElecMapError, MnaSystem, compile, parseSpice, toSpice } from "../../src";
 import { THERMAL_VOLTAGE, diodeCurrent, diodeParams, limitJunction } from "../../src/mna/devices";
+import { saveStates } from "../../src/analysis/newton";
+import type { DeviceStates } from "../../src/analysis/newton";
 
 const VT = THERMAL_VOLTAGE;
 
@@ -277,5 +279,20 @@ describe("diode netlists", () => {
     const v = c.voltage("a") as number;
     expect(c.setValue("D1", 1e-12).voltage("a") as number).toBeLessThan(v);
     expect(c.setValue("D1", 2, "n").voltage("a") as number).toBeGreaterThan(v);
+  });
+});
+
+describe("saveStates", () => {
+  it("puts back a copy of the device states, entries added since included", () => {
+    const states: DeviceStates = new Map([["D1", { vj: 0.6 }]]);
+    const restore = saveStates(states);
+    (states.get("D1") as Record<string, number>)["vj"] = 40;
+    states.set("X1", { kick: 1 });
+    restore();
+    expect([...states]).toEqual([["D1", { vj: 0.6 }]]);
+    // The copy survives a second failure.
+    (states.get("D1") as Record<string, number>)["vj"] = 40;
+    restore();
+    expect(states.get("D1")).toEqual({ vj: 0.6 });
   });
 });
