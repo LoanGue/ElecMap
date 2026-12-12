@@ -10,7 +10,7 @@ A transfer function H(s) relates an output (a voltage, a current) to an input so
 ## Get H(s)
 
 ```ts
-import { ElecMap } from "elecmap";
+import { ElecMap, ElecMapError } from "elecmap";
 
 const filter = new ElecMap(`
 V1 in 0 AC 1
@@ -185,6 +185,27 @@ overdamped.order; // 2
 overdamped.poles().map(String); // ["-1.00000006828e-12", "-999999.956831"]   (rad/s)
 overdamped.qFactor(); // 1.0000000557e-9
 ```
+
+Past what double precision resolves, the function is checked against direct solves of the circuit, and a mismatch throws `UNSUPPORTED` instead of returning a function with a pole missing. With `R = 10t` the band-pass `R·s / (1 + R·s + s²)` has poles 26 decades apart:
+
+```ts
+try {
+  new ElecMap(`
+V1 in 0 AC 1
+L1 in a 1
+C1 a out 1
+R1 out 0 10t
+`).transferFunction("out");
+} catch (e) {
+  if (e instanceof ElecMapError) {
+    e.code; // "UNSUPPORTED"
+    e.message; // "The poles and zeros of this transfer function spread over more decades than one interpolation circle resolves in double precision: at ω = 1.37e+11 rad/s the interpolated function is 1.4 % away from the circuit. Scale the component values closer together."
+    e.details?.relativeError; // 0.0137177091989
+  }
+}
+```
+
+The check reads outputs that a direct solve resolves: a current that the AC analysis itself returns as 0 (here `I(C1)` from `R = 10t`) is out of its reach.
 
 ### Positive feedback warning
 
