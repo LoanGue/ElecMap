@@ -16,6 +16,9 @@ import type { State } from "../../../docs/playground/state";
 const t = STRINGS.en;
 const RC = "V1 in 0 1\nR1 in out 1k\nC1 out 0 1u\n";
 const SCHMITT = "V1 n1 0 1\nR3 in n1 1k\nX1 n2 in out OPAMP\nR2 n2 out 1k\nR1 n2 0 1k\n";
+/** Two sources: no automatic input, so only a node-voltage input (`full`) works. */
+const TWO_SOURCES = "V1 x 0 1\nV2 y 0 1\nR0 x in 1k\nR2 y in 1k\nR1 in out 1k\nC1 out 0 1u\n";
+const DIODE = "V1 in 0 1\nR1 in out 1k\nD1 out 0 D\n.model D D\n";
 const base: State = { ...defaultState(EXAMPLES[0] as (typeof EXAMPLES)[0]), output: "out" };
 
 /** The Transfer tab of `netlist`, with the options given to the figure builder. */
@@ -88,6 +91,13 @@ describe("playground transfer panel", () => {
     expect(html).toMatch(/data-bind="reference"><option value="" selected>gnd<\/option>/);
   });
 
+  it("offers every node but the output as reference", () => {
+    const { html } = panel({ output: "out" });
+    const reference = /data-bind="reference">(.*?)<\/select>/s.exec(html)?.[1] ?? "";
+    expect(reference).toContain('<option value="in">in</option>');
+    expect(reference).not.toContain('value="out"');
+  });
+
   it("switches to a branch current, without a reference", () => {
     const { html } = panel({ outKind: "current", outCurrent: "R1" });
     expect(tex(html)).toMatch(/^\\frac\{I\(s\)\}\{V_\{in\}\(s\)\} = /);
@@ -100,6 +110,9 @@ describe("playground transfer panel", () => {
     expect(tex(html)).toBe("H(s) = \\frac{1}{1 + R_{1} C_{1} s}");
     expect(html).toContain('data-literal="1" class="on"');
     expect(html).toContain('data-literal="0" class=""');
+    const numeric = panel({ literal: false }).html;
+    expect(numeric).toContain('data-literal="0" class="on"');
+    expect(numeric).toContain('data-literal="1" class=""');
   });
 
   it("writes the display names, merging equal ones, and flags merged parts of different values", () => {
@@ -121,11 +134,26 @@ describe("playground transfer panel", () => {
     const node = panel({ literal: true, input: "v:in" }).html;
     expect(node).toContain(`${t.literalUnavailable}: V(in)`);
     expect(tex(node)).toBe(tex(panel({ input: "v:in" }).html));
+    const nonLinear = panel({ literal: true, input: "V1" }, DIODE).html;
+    expect(nonLinear).toContain(
+      `${t.literalUnavailable}: Symbolic analysis of a non-linear circuit (D1)`,
+    );
+    expect(tex(nonLinear)).toBe(tex(panel({ literal: false, input: "V1" }, DIODE).html));
   });
 
   it("lists the transfer warnings", () => {
     const { html } = panel({}, SCHMITT);
     expect(html).toContain(`<div class="pg-warn"><strong>${t.warnings}</strong><ul><li>`);
+  });
+
+  it("checks the warnings against a node-voltage input", () => {
+    expect(panel({ input: "v:in" }, TWO_SOURCES).html).not.toContain("pg-warn");
+  });
+
+  it("draws the Monte-Carlo envelope of a node-voltage input", () => {
+    const { html, calls } = panel({ mc: true, runs: "5", input: "v:in" }, TWO_SOURCES);
+    expect(html).not.toContain("pg-error");
+    expect(calls[0]?.panels[0]?.bands).toHaveLength(1);
   });
 
   it("draws the Monte-Carlo envelope when it is on", () => {
