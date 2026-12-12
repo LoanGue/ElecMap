@@ -84,6 +84,42 @@ describe("transfer functions whose coefficients span many decades", () => {
   });
 });
 
+describe("high-Q resonance on a check frequency (#323)", () => {
+  // ω0 = 1.3719e3 rad/s is one of the check frequencies of checkAgainstSolves: on the
+  // peak the rational amplifies the rounding of its coefficients by about 2Q.
+  const w0 = 1.3719e3;
+  const L = 1e-3;
+  const C = 1 / (w0 * w0 * L);
+  const circuits = {
+    series: (Q: number) =>
+      [`V1 in 0 AC 1\nR1 in a ${(w0 * L) / Q}\nL1 a b ${L}\nC1 b 0 ${C}`, "b"] as const,
+    parallel: (Q: number) =>
+      [`I1 0 a AC 1\nR1 a 0 ${Q * w0 * L}\nL1 a 0 ${L}\nC1 a 0 ${C}`, "a"] as const,
+  } as const;
+
+  it.each([
+    ["series", 1e2, 1e-9],
+    ["series", 1e4, 1e-9],
+    ["series", 1e6, 1e-9],
+    ["series", 1e12, 1e-3],
+    ["parallel", 1e2, 1e-9],
+    ["parallel", 1e6, 1e-9],
+    ["parallel", 1e12, 1e-3],
+  ] as const)("keeps the %s RLC with Q = %d resonating on a check frequency", (kind, Q, tol) => {
+    const [netlist, output] = circuits[kind](Q);
+    const H = new ElecMap(netlist).transferFunction(output);
+    expect(H.order).toBe(2);
+    expect(rel(H.qFactor() as number, Q)).toBeLessThan(tol);
+  });
+
+  // Beyond Q ≈ 3e12 the damping term falls below the noise of the interpolation: the
+  // mismatch on the peak is genuine (the rational lost its damping), not a false alarm.
+  it.each(["series", "parallel"] as const)("rejects the %s RLC with Q = 1e13", (kind) => {
+    const [netlist, output] = circuits[kind](1e13);
+    expect(() => new ElecMap(netlist).transferFunction(output)).toThrow(/double precision/);
+  });
+});
+
 describe("interpolated coefficients", () => {
   const sample = (coeffs: readonly number[], noise: number) => {
     const m = coeffs.length;
