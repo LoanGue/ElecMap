@@ -28,8 +28,11 @@ const ZERO = 1e-12;
  * `10³⁰` above both: SI component values put the roots of a circuit there. On the imaginary axis
  * `G + jω·C` adds the conductances and the susceptances in separate parts, so the
  * direct solve keeps a conductance far smaller than `ω·C` (on the real axis it is
- * lost in the sum). A check frequency within `ω0/Q` of a resonance is unlikely. A root lost in the rounding noise of the interpolation
- * (a pole spread beyond double precision) leaves an `O(1)` mismatch beyond it.
+ * lost in the sum). A root lost in the rounding noise of the interpolation (a pole
+ * spread beyond double precision) leaves an `O(1)` mismatch beyond it. A check frequency
+ * on a resonance of quality `Q` amplifies the rounding of the coefficients by about `2Q`:
+ * the mismatch stays under 1 % up to `Q ≈ 1e12`, and beyond `Q ≈ 3e12` the damping
+ * term itself is lost in the rounding, so the mismatch there is genuine (#323).
  * Frequencies where either side is out of floating-point range are skipped.
  *
  * @throws {@link ElecMapError} `UNSUPPORTED` when the two disagree.
