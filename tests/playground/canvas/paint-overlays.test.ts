@@ -24,6 +24,7 @@ const EMPTY: Scene = {
   symbols: [],
   grounds: [],
   labels: [],
+  couplings: [],
   outlines: [],
 };
 const KEY: SpriteKey = { kind: "inductor", orientation: "down", style: "iec", variant: "" };
