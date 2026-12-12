@@ -227,6 +227,24 @@ const swings = out.filter((v, i) => i > 0 && Math.sign(v) !== Math.sign(out[i - 
 [Math.max(...out.map(Math.abs)).toFixed(3), swings]; // ["15.001", 18]   9 periods of 2RC·ln 3 = 2.2 ms
 ```
 
+The choice holds for the whole circuit: while any op-amp with `GBW` sits on a rail, every step takes BDF2, which damps. An LC tank elsewhere in the circuit then loses the energy that `trap` otherwise conserves. Below, the tank keeps its amplitude alone and loses 97 % of it after 20 ms next to an op-amp held at 15 V. A shorter step damps less; a separate simulation keeps the tank lossless.
+
+```ts
+const tank = `C1 a 0 1u IC=1
+L1 a 0 1m`;
+const railed = `${tank}
+V1 p 0 1
+X1 p 0 out OPAMP GAIN=1e5 GBW=10Meg VSAT=15
+RL out 0 10k`;
+const amplitude = (netlist: string) => {
+  const v = new ElecMap(netlist)
+    .transient({ tStop: 20e-3, tStep: 1e-5, method: "trap", initial: "ic" })
+    .voltage("a");
+  return Math.max(...v.slice(-200).map(Math.abs)).toFixed(3);
+};
+[amplitude(tank), amplitude(railed)]; // ["1.000", "0.027"]
+```
+
 ### Starting an oscillator
 
 An oscillator with no source sits on its equilibrium (`V+ = V− = 0`, output 0 V). That equilibrium is unstable, but nothing in a simulation moves the circuit off it: a real circuit starts from noise and offsets. `IC=v` on an op-amp with rails holds its output at `v` for the initial state and the first time step, as an exercise assumes `Vs = +Vsat` at `t = 0`. With `GBW`, the pole starts charged to `v` as well. The capacitors then charge from it and the circuit oscillates. `IC` changes neither the operating point nor small-signal analyses, and is ignored with `initial: "op"`.
