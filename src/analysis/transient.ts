@@ -6,7 +6,7 @@ import { poleTime } from "../mna/opamp";
 import type { MnaSystem, SourceValues } from "../mna/system";
 import { operatingPoint } from "./dc";
 import { newtonSolve, saveStates } from "./newton";
-import { derivatives, integrate } from "./stepping";
+import { MAX_BISECTIONS, derivatives, integrate } from "./stepping";
 import type { Solve, StepModel } from "./stepping";
 import { breakpoints, checkPoints, timeGrid } from "./breakpoints";
 import { regimeKey } from "./switching";
@@ -265,7 +265,7 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
 function noConvergenceMessage(system: MnaSystem, t: number): string {
   return (
     `Transient analysis did not converge at t = ${t} s, even in backward-Euler sub-steps ` +
-    `down to 2^-20 of the time step: a smaller tStep would not help. Check the model: ` +
+    `down to 2^-${MAX_BISECTIONS} of the time step: a smaller tStep would not help. Check the model: ` +
     `positive feedback without dynamics (an op-amp without GBW), or a missing IC. ` +
     `Non-linear devices: ${system.nonlinear.map((c) => c.id).join(", ")}`
   );

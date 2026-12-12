@@ -39,7 +39,7 @@ export type StepMethod = "gear2" | "trap" | "euler";
 /** Largest step ratio `hₙ₊₁/hₙ` for which variable-step BDF2 stays zero-stable (bound 1 + √2). */
 const MAX_BDF2_RATIO = 2;
 /** Halvings of a step that does not converge, down to `2⁻²⁰` of it. */
-const MAX_BISECTIONS = 20;
+export const MAX_BISECTIONS = 20;
 
 const noConvergence = (e: unknown) => e instanceof ElecMapError && e.code === "NO_CONVERGENCE";
 
