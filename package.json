@@ -1,6 +1,6 @@
 {
   "name": "elecmap",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "TypeScript engine for electrical circuit analysis: transfer functions, node voltages, branch currents, equivalent impedances and SVG schematics from a SPICE netlist or JSON.",
   "license": "MIT",
   "author": "Loan Gue",
