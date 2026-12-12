@@ -219,6 +219,21 @@ swapped.transferWarnings("out");
 //    message: "Unstable: right-half-plane poles, the circuit leaves its operating point (positive feedback)" }]
 ```
 
+Quand la vérification elle-même ne peut pas s'exécuter, `transferWarnings` le signale par un avertissement `FEEDBACK_CHECK_FAILED` qui porte le code et le message de l'erreur, au lieu de ne renvoyer aucun avertissement. Ce comparateur n'a un point de fonctionnement que grâce à ses rails, que la vérification retire.
+
+```ts
+const comparator = new ElecMap(`
+V1 in 0 1
+R1 in a 1k
+X1 a 0 out OPAMP VPOS=12 VNEG=-12
+D1 out a
+R2 a 0 1k
+`);
+comparator.transferWarnings({ input: "V1", output: "out" });
+// [{ severity: "warning", code: "FEEDBACK_CHECK_FAILED",
+//    message: "Positive-feedback check could not run (NO_CONVERGENCE): DC operating point did not converge (Newton-Raphson, gmin and source stepping failed). Non-linear devices: D1" }]
+```
+
 ## Réponse à une sinusoïde
 
 `apply` donne la sortie en régime établi pour une sinusoïde (ou une somme de sinusoïdes) en entrée :

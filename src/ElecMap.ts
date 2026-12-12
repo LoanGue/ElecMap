@@ -529,7 +529,9 @@ export class ElecMap {
   /**
    * Warnings on {@link ElecMap.transferFunction}: `POSITIVE_FEEDBACK` when the
    * circuit has right-half-plane poles, checked with each ideal op-amp as
-   * `GAIN=1e5 GBW=1e6` (an ideal op-amp in positive feedback looks stable).
+   * `GAIN=1e5 GBW=1e6` (an ideal op-amp in positive feedback looks stable);
+   * `FEEDBACK_CHECK_FAILED` when that check cannot run (no DC point without the
+   * rails, a wrong `input`…).
    *
    * @example
    * ```ts

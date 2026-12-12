@@ -219,6 +219,21 @@ swapped.transferWarnings("out");
 //    message: "Unstable: right-half-plane poles, the circuit leaves its operating point (positive feedback)" }]
 ```
 
+When the check itself cannot run, `transferWarnings` says so with a `FEEDBACK_CHECK_FAILED` warning that carries the error's code and message, instead of returning no warning. This comparator has a DC point only thanks to its rails, which the check drops.
+
+```ts
+const comparator = new ElecMap(`
+V1 in 0 1
+R1 in a 1k
+X1 a 0 out OPAMP VPOS=12 VNEG=-12
+D1 out a
+R2 a 0 1k
+`);
+comparator.transferWarnings({ input: "V1", output: "out" });
+// [{ severity: "warning", code: "FEEDBACK_CHECK_FAILED",
+//    message: "Positive-feedback check could not run (NO_CONVERGENCE): DC operating point did not converge (Newton-Raphson, gmin and source stepping failed). Non-linear devices: D1" }]
+```
+
 ## Response to a sine
 
 `apply` gives the steady-state output for a sine (or a sum of sines) at the input:
