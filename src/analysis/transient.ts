@@ -5,7 +5,7 @@ import type { LinearForm } from "../mna/models";
 import { poleTime } from "../mna/opamp";
 import type { MnaSystem, SourceValues } from "../mna/system";
 import { operatingPoint } from "./dc";
-import { newtonSolve } from "./newton";
+import { newtonSolve, saveStates } from "./newton";
 import { derivatives, integrate } from "./stepping";
 import type { Solve, StepModel } from "./stepping";
 import { breakpoints, checkPoints, timeGrid } from "./breakpoints";
@@ -238,6 +238,7 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
     charge: mulC,
     mulG,
     rhsAt,
+    checkpoint: () => saveStates(states),
   };
   // Regular grid ending on tStop, plus the corners of the source waveforms.
   const breaks = [...signals.values()].flatMap((s) => breakpoints(s, ctx));

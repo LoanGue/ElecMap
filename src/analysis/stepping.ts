@@ -13,6 +13,12 @@ export interface StepModel {
   mulG(x: readonly number[]): number[];
   /** Source vector `b(t)`. */
   rhsAt(t: number): number[];
+  /**
+   * Saves the device states (junction voltages, op-amp counters) that a solve updates in
+   * place, and returns their restore: a failed solve leaves them at its divergent iterate.
+   * Omitted by a model without such states.
+   */
+  checkpoint?(): () => void;
 }
 
 /** Time points of a transient and the points after which the integration restarts. */
@@ -53,7 +59,8 @@ const START = Array.from({ length: 10 }, (_, i) => 1e-3 * 2 ** i);
  * step grows by more than {@link MAX_BDF2_RATIO}.
  *
  * A step whose Newton solve does not converge (a regenerative switching faster than the
- * step) is retried with backward Euler, halved up to {@link MAX_BISECTIONS} times.
+ * step) is retried with backward Euler, halved up to {@link MAX_BISECTIONS} times, from
+ * the device states restored by {@link StepModel.checkpoint}.
  */
 export function integrate(
   model: StepModel,
@@ -83,11 +90,13 @@ export function integrate(
       return euler(model, t, dt, x, q);
     };
     let next: number[];
+    const restore = model.checkpoint?.();
     try {
       next = step();
     } catch (e) {
       // A switching (positive feedback) faster than the step: resolve it in sub-steps.
       if (!noConvergence(e)) throw e;
+      restore?.();
       next = bisect(model, t0, t, x, q, 0);
     }
     xs.push(next);
@@ -159,7 +168,10 @@ function restartStep(
   return next;
 }
 
-/** Backward Euler over `[t0, t]`, halving the steps that do not converge. */
+/**
+ * Backward Euler over `[t0, t]`, halving the steps that do not converge. Each half starts
+ * from the device states saved before the failed attempt.
+ */
 function bisect(
   model: StepModel,
   t0: number,
@@ -168,10 +180,12 @@ function bisect(
   q: number[],
   depth: number,
 ): number[] {
+  const restore = model.checkpoint?.();
   try {
     return euler(model, t, t - t0, x, q);
   } catch (e) {
     if (!noConvergence(e) || depth >= MAX_BISECTIONS) throw e;
+    restore?.();
     const tm = (t0 + t) / 2;
     const xm = bisect(model, t0, tm, x, q, depth + 1);
     return bisect(model, tm, t, xm, model.charge(xm), depth + 1);

@@ -103,3 +103,54 @@ describe("steps that do not converge", () => {
     );
   });
 });
+
+describe("device states around a failed step", () => {
+  /**
+   * `x' + x = 0` whose solver, like Newton, leaves its state at a divergent iterate (NaN)
+   * when a step longer than `maxDt` fails; the state each successful solve starts from is
+   * recorded.
+   */
+  function stateful(maxDt: number, checkpoint: boolean) {
+    const state = { v: 0 };
+    const seen: number[] = [];
+    const model: StepModel = {
+      solver: (a, alpha) => (b) => {
+        if (1 / a > maxDt) {
+          state.v = NaN;
+          throw new ElecMapError("NO_CONVERGENCE", "no step");
+        }
+        seen.push(state.v);
+        const x = (b[0] as number) / (a + alpha);
+        state.v = x;
+        return [x];
+      },
+      charge: (x) => [...x],
+      mulG: (x) => [...x],
+      rhsAt: () => [0],
+    };
+    if (checkpoint) {
+      model.checkpoint = () => {
+        const saved = state.v;
+        return () => (state.v = saved);
+      };
+    }
+    return { model, seen };
+  }
+  const grid: TimeGrid = { times: [0, 0.1], restart: [false, false] };
+
+  it.each(["euler", "trap"] as StepMethod[])(
+    "are restored before every sub-step retry (%s)",
+    (method) => {
+      const { model, seen } = stateful(0.01, true);
+      const xs = integrate(model, method, grid, [1], [1], 0.1);
+      expect(xs[1]?.[0]).toBeCloseTo((1 + 0.1 / 16) ** -16, 12);
+      expect(seen.every(Number.isFinite)).toBe(true);
+    },
+  );
+
+  it("are left alone by a model without checkpoint", () => {
+    const { model, seen } = stateful(0.01, false);
+    integrate(model, "euler", grid, [1], [1], 0.1);
+    expect(seen[0]).toBeNaN();
+  });
+});

@@ -17,6 +17,15 @@ export interface NewtonOptions {
 /** Junction state of every device (previous voltages, for step limiting). */
 export type DeviceStates = Map<string, Record<string, number>>;
 
+/** Copies the device states and returns a function that puts the copy back in `states`. */
+export function saveStates(states: DeviceStates): () => void {
+  const saved = [...states].map(([k, v]) => [k, { ...v }] as const);
+  return () => {
+    states.clear();
+    for (const [k, v] of saved) states.set(k, { ...v });
+  };
+}
+
 /** Conductance placed across every junction (S), as SPICE's GMIN. */
 export const DEVICE_GMIN = 1e-12;
 
