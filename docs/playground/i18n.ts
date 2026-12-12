@@ -159,6 +159,8 @@ const en = {
     groundShort: "Ground",
     label: "Node name (net label)",
     labelShort: "Name",
+    groundLabel: (name: string) =>
+      `A label cannot be named ${name}: that name is the ground. Use the ground tool to connect to ground.`,
     textTool: "Text zone",
     textToolShort: "Text",
     rotate: "Rotate",
@@ -348,6 +350,8 @@ const fr: Strings = {
     groundShort: "Masse",
     label: "Nom de nœud (étiquette)",
     labelShort: "Nom",
+    groundLabel: (name: string) =>
+      `Une étiquette ne peut pas s'appeler ${name} : ce nom désigne la masse. Utilisez l'outil masse pour relier à la masse.`,
     textTool: "Zone de texte",
     textToolShort: "Texte",
     rotate: "Pivoter",

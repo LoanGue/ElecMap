@@ -13,7 +13,7 @@ import type { Hosted } from "./canvas/hosted";
 import type { Highlights } from "./probe";
 import type { Strings } from "./i18n";
 import { markTool, paletteHtml, toolbarHtml } from "./editor-toolbar";
-import { clear } from "./edit/operations";
+import { clear, groundName } from "./edit/operations";
 import { onSegment } from "./model";
 import type { Drawing, Kind, Selection } from "./model";
 import { connect, toNetlist } from "./netlist";
@@ -49,6 +49,14 @@ export function probeOf(
   if (sel.kind !== "wire") return undefined;
   const node = connect(d).wireNode[d.wires.findIndex((w) => onSegment(sel.at, w))];
   return node === undefined ? undefined : { kind: "node", value: node };
+}
+
+/** The ground name a closed label field was refused for (see `groundName`), if any:
+ * names, values and notes may be `0`, and a cancelled field (`undefined`) refuses nothing. */
+export function refusedGround(t: FieldTarget, text: string | undefined): string | undefined {
+  if (t.kind !== "text" || t.owner.kind !== "label" || text === undefined) return undefined;
+  const name = text.trim();
+  return groundName(name) ? name : undefined;
 }
 
 /** The tools of the toolbar's `data-tool` buttons. */
@@ -97,6 +105,7 @@ export class CanvasEditor {
 
   load(d: Drawing): void {
     this.field?.ui.close(false);
+    this.notice("");
     this.notified = d;
     this.hosted.ctrl.load(d);
     this.hosted.zoom.fit();
@@ -130,11 +139,17 @@ export class CanvasEditor {
     this.hosted.refresh();
   }
 
+  /** Shows `text` in the status line under the canvas, until the drawing next changes. */
+  private notice(text: string): void {
+    (this.root.querySelector(".ed-status") as HTMLElement).textContent = text;
+  }
+
   private changed(): void {
     const s = this.hosted.ctrl.state();
     markTool(this.root, this.hosted.canvas.parentElement as HTMLElement, s.tool);
     this.follow();
     if (s.drawing === this.notified || s.gesture?.kind === "move") return;
+    this.notice("");
     this.notified = s.drawing;
     this.host.changed(this.netlist());
   }
@@ -166,6 +181,8 @@ export class CanvasEditor {
     const ui = openField(box, place, fieldText(this.drawing, target), (text) => {
       this.field = undefined;
       if (text !== undefined) this.hosted.ctrl.commit(applyField(this.drawing, target, text));
+      const refused = refusedGround(target, text);
+      if (refused) this.notice(this.host.t.editor.groundLabel(refused));
       this.hosted.canvas.focus();
     });
     this.field = { target, ui };

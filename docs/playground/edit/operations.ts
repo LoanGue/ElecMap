@@ -6,6 +6,7 @@
  * one given untouched. An operation that changes nothing returns the same
  * object, so the caller can compare references to skip an undo step.
  */
+import { GROUND_ALIASES } from "../../../src";
 import type { Orientation } from "../../../src";
 import {
   centerOffset,
@@ -157,15 +158,21 @@ export function addLabel(drawing: Drawing, at: Pt): Drawing {
   return { ...drawing, labels: [...drawing.labels, label] };
 }
 
+/** True for a name the netlist parser always reads as ground: `0`, or `gnd` in any case. */
+export const groundName = (name: string): boolean =>
+  GROUND_ALIASES.some((g) => g.toLowerCase() === name.toLowerCase());
+
 /**
  * The drawing with label `index` named `text`, trimmed. Blank text, text
- * with a space inside and unknown indexes are refused: the drawing comes
- * back unchanged. Several labels may share a name (they join one net).
+ * with a space inside, a ground name (`groundName`: it would join the net to
+ * ground behind the user's back) and unknown indexes are refused: the drawing
+ * comes back unchanged. Several labels may share a name (they join one net).
  */
 export function renameLabel(drawing: Drawing, index: number, text: string): Drawing {
   const name = text.trim();
   const old = drawing.labels[index];
-  if (!old || name === "" || /\s/.test(name) || name === old.name) return drawing;
+  if (!old || name === "" || /\s/.test(name) || groundName(name) || name === old.name)
+    return drawing;
   const labels = drawing.labels.map((l, i) => (i === index ? { ...l, name } : l));
   return { ...drawing, labels };
 }
