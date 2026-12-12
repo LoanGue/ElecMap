@@ -6,9 +6,10 @@ import { poleTime } from "../mna/opamp";
 import type { MnaSystem, SourceValues } from "../mna/system";
 import { operatingPoint } from "./dc";
 import { newtonSolve, saveStates } from "./newton";
-import { derivatives, integrate } from "./stepping";
+import { MAX_BISECTIONS, derivatives, integrate } from "./stepping";
 import type { Solve, StepModel } from "./stepping";
 import { breakpoints, checkPoints, timeGrid } from "./breakpoints";
+import { regimeKey } from "./switching";
 import type { DeviceStates } from "./newton";
 import type { Signal, WaveformContext } from "./waveforms";
 import { signalValue, sourceSignal } from "./waveforms";
@@ -236,6 +237,8 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
     rhsAt,
     checkpoint: () => saveStates(states),
   };
+  const regime = regimeKey(system);
+  if (regime) model.regime = regime;
   // Regular grid ending on tStop, plus the corners of the source waveforms.
   const breaks = [...signals.values()].flatMap((s) => breakpoints(s, ctx));
   const grid = timeGrid(h, tStop, steps, breaks);
@@ -262,7 +265,7 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
 function noConvergenceMessage(system: MnaSystem, t: number): string {
   return (
     `Transient analysis did not converge at t = ${t} s, even in backward-Euler sub-steps ` +
-    `down to 2^-20 of the time step: a smaller tStep would not help. Check the model: ` +
+    `down to 2^-${MAX_BISECTIONS} of the time step: a smaller tStep would not help. Check the model: ` +
     `positive feedback without dynamics (an op-amp without GBW), or a missing IC. ` +
     `Non-linear devices: ${system.nonlinear.map((c) => c.id).join(", ")}`
   );

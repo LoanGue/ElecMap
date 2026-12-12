@@ -210,8 +210,22 @@ const ramp = new ElecMap(limited).transient({ tStop: 30e-6, tStep: 10e-9 });
 [at(ramp, 6e-6), at(ramp, 11e-6), at(ramp, 20e-6)]; // [4.9789, 9.9376, 14.9998]
 ```
 
-- Un AOP qui bascule par réaction positive (comparateur à hystérésis, astable) avec `GBW` se simule de préférence avec `gear2` ou `euler`, ou avec un pas bien inférieur à `1/(2π·GBW)` : un pas trapézoïdal beaucoup plus long que le pôle oscille à chaque basculement.
 - Un pas de temps dont la résolution de Newton ne converge pas, comme un basculement régénératif plus rapide que le pas, est résolu à nouveau en sous-pas d'Euler implicite, divisés par deux autant que nécessaire.
+
+La butée d'un rail est un mode bien plus rapide que le pas, que la règle des trapèzes laisse osciller. Avec `trap`, un pas qui part d'un rail, ou dont le résultat trapézoïdal atteint ou quitte un rail, prend donc la formule BDF2 de `gear2`, et le premier pas revenu entre les rails redémarre avec de courts sous-pas. Un astable dont le pôle `A/(2π·GBW)` = 1,6 µs est bien plus court que le pas de 10 µs bascule aussi proprement qu'avec `gear2`, sans dépassement (960 changements de signe et une période fausse auparavant) :
+
+```ts
+const astable = `R1 out p 10k
+R2 p 0 10k
+R3 out m 10k
+C1 m 0 100n
+X1 p m out OPAMP GAIN=1e5 GBW=10Meg VSAT=15 IC=15`;
+const out = new ElecMap(astable)
+  .transient({ tStop: 20e-3, tStep: 1e-5, method: "trap" })
+  .voltage("out");
+const swings = out.filter((v, i) => i > 0 && Math.sign(v) !== Math.sign(out[i - 1])).length;
+[Math.max(...out.map(Math.abs)).toFixed(3), swings]; // ["15.001", 18]   9 périodes de 2RC·ln 3 = 2,2 ms
+```
 
 ### Démarrer un oscillateur
 
