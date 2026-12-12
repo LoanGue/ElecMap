@@ -2,6 +2,7 @@ import { ElecMapError } from "../core/errors";
 import type { NodeName } from "../format/types";
 import { RealLU } from "../math/linear";
 import type { LinearForm } from "../mna/models";
+import { poleTime } from "../mna/opamp";
 import type { MnaSystem, SourceValues } from "../mna/system";
 import { operatingPoint } from "./dc";
 import { newtonSolve } from "./newton";
@@ -290,6 +291,9 @@ function initialCharge(system: MnaSystem): number[] {
       add(system.node(c.nodes[1]), -c.value * c.ic);
     } else if (c.type === "inductor" && c.ic) {
       add(system.branch(c.id), -c.value * c.ic);
+    } else if (c.type === "opamp" && c.ic !== undefined && c.gbw !== undefined) {
+      // Charge of the dominant pole, `Vout/ωp`: the output starts at its IC.
+      add(system.branch(c.id), poleTime(c) * c.ic);
     } else if (c.type === "coupling") {
       const [l1, l2] = c.inductors.map((id) => system.circuit.component(id));
       if (l1?.type !== "inductor" || l2?.type !== "inductor") continue;
