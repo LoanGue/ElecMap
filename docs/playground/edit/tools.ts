@@ -17,6 +17,7 @@ import type { Hit } from "../canvas/hit";
 import type { TextOwner } from "../canvas/scene-text";
 import { drag, dragEnd, dragStart, grid, same, without } from "./tool-drag";
 import { addGround, addLabel, place, remove, rotate } from "./operations";
+import { shorted } from "./fitting";
 import { addWire, connectable } from "./wiring";
 
 export type Gesture =
@@ -60,6 +61,9 @@ export type Effect =
   | { kind: "edit"; owner: TextOwner }
   /** Open an empty note field at a grid point. */
   | { kind: "note"; at: Pt }
+  /** Part `id` was placed or dropped on a wire it could not cut (a junction lies
+   * between its pins): it sits there with its pins shorted by the wire. */
+  | { kind: "shorted"; id: string }
   | { kind: "undo" }
   | { kind: "redo" };
 
@@ -96,7 +100,8 @@ function click(s: ToolState, at: Pt, hit: Hit | undefined, shift?: boolean): Ste
   if (t.kind === "place") {
     const d = place(s.drawing, t.part, g, s.dir);
     const id = d.parts[d.parts.length - 1]?.id ?? "";
-    return edited(s, d, { tool: after(s, shift), selection: { kind: "part", id } });
+    const step = edited(s, d, { tool: after(s, shift), selection: { kind: "part", id } });
+    return shorted(d, id) ? { ...step, effects: [{ kind: "shorted", id }] } : step;
   }
   if (t.kind === "ground") {
     const d = addGround(s.drawing, g);
