@@ -227,6 +227,24 @@ const swings = out.filter((v, i) => i > 0 && Math.sign(v) !== Math.sign(out[i - 
 [Math.max(...out.map(Math.abs)).toFixed(3), swings]; // ["15.001", 18]   9 périodes de 2RC·ln 3 = 2,2 ms
 ```
 
+Le choix vaut pour tout le circuit : tant qu'un AOP avec `GBW` est sur un rail, chaque pas prend BDF2, qui amortit. Un circuit LC ailleurs dans le montage perd alors l'énergie que `trap` conserve sinon. Ci-dessous, le circuit LC garde son amplitude seul et en perd 97 % en 20 ms à côté d'un AOP maintenu à 15 V. Un pas plus court amortit moins ; une simulation à part garde le circuit LC sans pertes.
+
+```ts
+const tank = `C1 a 0 1u IC=1
+L1 a 0 1m`;
+const railed = `${tank}
+V1 p 0 1
+X1 p 0 out OPAMP GAIN=1e5 GBW=10Meg VSAT=15
+RL out 0 10k`;
+const amplitude = (netlist: string) => {
+  const v = new ElecMap(netlist)
+    .transient({ tStop: 20e-3, tStep: 1e-5, method: "trap", initial: "ic" })
+    .voltage("a");
+  return Math.max(...v.slice(-200).map(Math.abs)).toFixed(3);
+};
+[amplitude(tank), amplitude(railed)]; // ["1.000", "0.027"]
+```
+
 ### Démarrer un oscillateur
 
 Un oscillateur sans source reste sur son équilibre (`V+ = V− = 0`, sortie à 0 V). Cet équilibre est instable, mais rien dans une simulation n'en écarte le circuit : un vrai montage démarre sur le bruit et les tensions de décalage. `IC=v` sur un AOP à rails maintient sa sortie à `v` pour l'état initial et le premier pas de temps, comme un exercice suppose `Vs = +Vsat` à `t = 0`. Avec `GBW`, le pôle part lui aussi chargé à `v`. Les condensateurs se chargent alors et le circuit oscille. `IC` ne change ni le point de fonctionnement ni les analyses petits signaux, et il est ignoré avec `initial: "op"`.
