@@ -51,6 +51,14 @@ export function probeOf(
   return node === undefined ? undefined : { kind: "node", value: node };
 }
 
+/** The ground name a closed label field was refused for (see `groundName`), if any:
+ * names, values and notes may be `0`, and a cancelled field (`undefined`) refuses nothing. */
+export function refusedGround(t: FieldTarget, text: string | undefined): string | undefined {
+  if (t.kind !== "text" || t.owner.kind !== "label" || text === undefined) return undefined;
+  const name = text.trim();
+  return groundName(name) ? name : undefined;
+}
+
 /** The tools of the toolbar's `data-tool` buttons. */
 const TOOLS = {
   select: { kind: "select" },
@@ -173,9 +181,8 @@ export class CanvasEditor {
     const ui = openField(box, place, fieldText(this.drawing, target), (text) => {
       this.field = undefined;
       if (text !== undefined) this.hosted.ctrl.commit(applyField(this.drawing, target, text));
-      const label = target.kind === "text" && target.owner.kind === "label";
-      if (label && text !== undefined && groundName(text.trim()))
-        this.notice(this.host.t.editor.groundLabel(text.trim()));
+      const refused = refusedGround(target, text);
+      if (refused) this.notice(this.host.t.editor.groundLabel(refused));
       this.hosted.canvas.focus();
     });
     this.field = { target, ui };
