@@ -113,6 +113,32 @@ describe("playground canvas sprites", () => {
     expect(buildSprite(key).ops).not.toEqual(buildSprite({ ...key, variant: "" }).ops);
   });
 
+  it("keys a MOSFET whose bulk is a node of its own", () => {
+    const info = (nodes: string[]) =>
+      ({ id: "M1", type: "mosfet", polarity: "n", nodes }) as unknown as ComponentJSON;
+    for (const kind of ["nmos", "pmos"] as const) {
+      const variant = (nodes: string[]) => spriteKey(part(kind), "iec", info(nodes)).variant;
+      expect(variant(["d", "g", "s", "s"]), kind).toBe("");
+      expect(variant(["d", "g", "s", "b"]), kind).toBe("bulk");
+      expect(spriteKey(part(kind), "iec").variant, kind).toBe("");
+    }
+  });
+
+  it("draws the bulk lead out to the bulk pin, two cells right of the source", () => {
+    for (const kind of ["nmos", "pmos"] as const) {
+      const p = part(kind);
+      const tied = buildSprite(spriteKey(p, "iec"));
+      const bulk = buildSprite({ ...spriteKey(p, "iec"), variant: "bulk" });
+      expect(bulk.ops, kind).not.toEqual(tied.ops);
+      expect(bulk.bounds.width - tied.bounds.width, kind).toBeCloseTo(CELL);
+      const pin = [(p.x + 2) * CELL, (p.y + 3) * CELL];
+      const at = ([x, y]: [number, number]) =>
+        Math.abs(x - (pin[0] ?? 0)) < 0.01 && Math.abs(y - (pin[1] ?? 0)) < 0.01;
+      expect(drawn(bulk, p).some(at), kind).toBe(true);
+      expect(drawn(tied, p).some(at), kind).toBe(false);
+    }
+  });
+
   it("puts the pins where placed() says they are", () => {
     const dirs: Orientation[] = ["right", "down", "left", "up"];
     for (const kind of PALETTE) {
@@ -163,7 +189,7 @@ describe("playground canvas sprites", () => {
   });
 
   it("keeps every op inside the sprite bounds", () => {
-    const variants: Variant[] = ["", "open", "current", "sine", "zener"];
+    const variants: Variant[] = ["", "open", "current", "sine", "zener", "bulk"];
     for (const kind of PALETTE)
       for (const style of ["iec", "ansi"] as const)
         for (const orientation of ["right", "down", "left", "up"] as const)
