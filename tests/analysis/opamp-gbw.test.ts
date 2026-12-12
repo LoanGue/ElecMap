@@ -111,3 +111,30 @@ R2 p out 10k`;
     for (const v of r.voltage("out")) expect(v).toBeCloseTo(12, 6);
   });
 });
+
+describe("op-amp with GBW and rails: trapezoidal switchings", { timeout: 60_000 }, () => {
+  const opamp = "X1 p m out OPAMP GAIN=1e5 GBW=10Meg VSAT=15 IC=15";
+  /** Sign changes of the output and its largest magnitude, 20 ms at 10 µs. */
+  function trace(netlist: string, method: (typeof METHODS)[number]) {
+    const v = new ElecMap(netlist).transient({ tStop: 20e-3, tStep: 1e-5, method }).voltage("out");
+    let changes = 0;
+    for (let i = 1; i < v.length; i++)
+      if (Math.sign(v[i] as number) !== Math.sign(v[i - 1] as number)) changes++;
+    return { changes, peak: Math.max(...v.map(Math.abs)) };
+  }
+
+  it("switches an astable as cleanly as gear2, with a pole 1000× faster than the step", () => {
+    const astable = `R1 out p 10k\nR2 p 0 10k\nR3 out m 10k\nC1 m 0 100n\n${opamp}`;
+    const trap = trace(astable, "trap");
+    expect(trap).toEqual(trace(astable, "gear2"));
+    expect(trap.changes).toBe(18); // 9 periods of 2RC·ln 3 = 2.2 ms
+    expect(trap.peak).toBeLessThan(15.01);
+  });
+
+  it("does not overshoot the rails in a Wien oscillator", () => {
+    const wien = `R1 out a 10k\nC1 a p 10n\nR2 p 0 10k\nC2 p 0 10n\nRf out m 22k\nRg m 0 10k\n${opamp}`;
+    const trap = trace(wien, "trap");
+    expect(trap.changes).toBe(trace(wien, "gear2").changes);
+    expect(trap.peak).toBeLessThan(15.01);
+  });
+});

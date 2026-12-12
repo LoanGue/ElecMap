@@ -9,6 +9,7 @@ import { newtonSolve, saveStates } from "./newton";
 import { derivatives, integrate } from "./stepping";
 import type { Solve, StepModel } from "./stepping";
 import { breakpoints, checkPoints, timeGrid } from "./breakpoints";
+import { regimeKey } from "./switching";
 import type { DeviceStates } from "./newton";
 import type { Signal, WaveformContext } from "./waveforms";
 import { signalValue, sourceSignal } from "./waveforms";
@@ -236,6 +237,8 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
     rhsAt,
     checkpoint: () => saveStates(states),
   };
+  const regime = regimeKey(system);
+  if (regime) model.regime = regime;
   // Regular grid ending on tStop, plus the corners of the source waveforms.
   const breaks = [...signals.values()].flatMap((s) => breakpoints(s, ctx));
   const grid = timeGrid(h, tStop, steps, breaks);

@@ -154,3 +154,57 @@ describe("device states around a failed step", () => {
     expect(seen[0]).toBeNaN();
   });
 });
+
+describe("trapezoidal steps at a switching", () => {
+  /**
+   * `x' + x = 0` with a regime: `+` (on a rail) where `rail(x)`. Records the `(a, alpha)`
+   * of the solves that end on a grid point: alpha 0.5 is trapezoidal, 1 is BDF2 or Euler.
+   */
+  function railed(rail: (x: number) => boolean) {
+    const ends: string[] = [];
+    const model: StepModel = {
+      solver: (a, alpha) => (b, _guess, t) => {
+        if (Math.abs(t * 10 - Math.round(t * 10)) < 1e-9) ends.push(`${t.toFixed(1)} ${alpha}`);
+        return [(b[0] as number) / (a + alpha)];
+      },
+      charge: (x) => [...x],
+      mulG: (x) => [...x],
+      rhsAt: () => [0],
+      regime: (x) => (rail(x[0] as number) ? "+" : "0"),
+    };
+    return { model, ends };
+  }
+  const grid = regular(0.1, 8);
+
+  it("redo a step that reaches a rail with BDF2, and stay on BDF2 there", () => {
+    // e^(−t) falls under 0.75 between t = 0.2 and 0.3.
+    const { model, ends } = railed((x) => x < 0.75);
+    const xs = integrate(model, "trap", grid, [1], [1], 0.1);
+    expect(ends.slice(0, 5)).toEqual(["0.1 0.5", "0.2 0.5", "0.3 0.5", "0.3 1", "0.4 1"]);
+    expect(ends.slice(5).every((e) => e.endsWith(" 1"))).toBe(true);
+    expect(xs[8]?.[0]).toBeCloseTo(Math.exp(-0.8), 2);
+  });
+
+  it("restart with trapezoidal sub-steps on the first step back between the rails", () => {
+    // On the rail from the start (restart sub-steps of BDF2) until e^(−t) < 0.75.
+    const { model, ends } = railed((x) => x > 0.75);
+    integrate(model, "trap", grid, [1], [1], 0.1);
+    // t = 0.3 is the first point off the rail: the step leaving it restarts, the next ones are trapezoidal.
+    expect(ends).toEqual([
+      "0.1 1",
+      "0.2 1",
+      "0.3 1",
+      "0.4 0.5",
+      "0.5 0.5",
+      "0.6 0.5",
+      "0.7 0.5",
+      "0.8 0.5",
+    ]);
+  });
+
+  it("leave the other methods alone", () => {
+    const { model, ends } = railed((x) => x < 0.75);
+    integrate(model, "gear2", grid, [1], [1], 0.1);
+    expect(ends.slice(1).every((e) => e.endsWith(" 1"))).toBe(true);
+  });
+});

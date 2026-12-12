@@ -19,6 +19,11 @@ export interface StepModel {
    * Omitted by a model without such states.
    */
   checkpoint?(): () => void;
+  /**
+   * Regime of the switching devices at `x` (op-amp outputs on a rail or not), as a key; a
+   * step whose ends have different keys contains a switching. Omitted without such devices.
+   */
+  regime?(x: readonly number[]): string;
 }
 
 /** Time points of a transient and the points after which the integration restarts. */
@@ -61,6 +66,13 @@ const START = Array.from({ length: 10 }, (_, i) => 1e-3 * 2 ** i);
  * A step whose Newton solve does not converge (a regenerative switching faster than the
  * step) is retried with backward Euler, halved up to {@link MAX_BISECTIONS} times, from
  * the device states restored by {@link StepModel.checkpoint}.
+ *
+ * With {@link StepModel.regime}, `"trap"` damps the switchings: the clamp of a rail is a
+ * mode much faster than the step, which the trapezoidal rule (A-stable, not L-stable)
+ * leaves ringing. A step that starts on a rail, or whose trapezoidal result lands in
+ * another regime, takes the BDF2 formula (second order, L-stable) instead; the first step
+ * back between the rails restarts with the sub-steps of {@link START}, which resolve the
+ * fast closed-loop mode that leaving the rail excites.
  */
 export function integrate(
   model: StepModel,
@@ -74,6 +86,7 @@ export function integrate(
   const xs = [x0];
   const qs = [q0];
   let dtPrev = 0;
+  let damped = false; // the previous step of "trap" was damped at a rail (see trapRegime)
   for (let k = 1; k < times.length; k++) {
     const t0 = times[k - 1] as number;
     const t = times[k] as number;
@@ -82,15 +95,28 @@ export function integrate(
     const x = xs[k - 1] as number[];
     const q = qs[k - 1] as number[];
     const start = k === 1 || (restart[k - 1] ?? false);
+    const regime = method === "trap" ? model.regime : undefined;
+    const before = regime?.(x);
+    const onRail = before !== undefined && /[+-]/.test(before);
+    let switched = false;
+    const restore = model.checkpoint?.();
+    const smooth = () =>
+      !start && dt <= MAX_BDF2_RATIO * dtPrev
+        ? bdf2(model, t, dt, dt / dtPrev, x, q, qs[k - 2] as number[])
+        : euler(model, t, dt, x, q);
     const step = () => {
-      if (method !== "euler" && start) return restartStep(model, method, t0, t, dt, x, q);
-      if (method === "trap") return trap(model, t0, t, dt, x, q);
-      if (method === "gear2" && !start && dt <= MAX_BDF2_RATIO * dtPrev)
-        return bdf2(model, t, dt, dt / dtPrev, x, q, qs[k - 2] as number[]);
-      return euler(model, t, dt, x, q);
+      if (method === "euler") return euler(model, t, dt, x, q);
+      if (start || (damped && !onRail))
+        return restartStep(model, onRail ? "gear2" : method, t0, t, dt, x, q);
+      if (method === "gear2" || onRail) return smooth();
+      const next = trap(model, t0, t, dt, x, q);
+      if (regime?.(next) === before) return next;
+      // Across a switching: redone from the restored device states.
+      switched = true;
+      restore?.();
+      return smooth();
     };
     let next: number[];
-    const restore = model.checkpoint?.();
     try {
       next = step();
     } catch (e) {
@@ -98,7 +124,9 @@ export function integrate(
       if (!noConvergence(e)) throw e;
       restore?.();
       next = bisect(model, t0, t, x, q, 0);
+      switched = true;
     }
+    damped = regime !== undefined && (onRail || switched);
     xs.push(next);
     qs.push(model.charge(next));
     dtPrev = dt;
