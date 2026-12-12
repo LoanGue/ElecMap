@@ -94,8 +94,8 @@ interface Block {
 
 /**
  * Splits `A·x = b` into the blocks of unknowns its non-zero entries connect (a floating
- * island, the rest of the circuit…) and factorises each by a rank-revealing QR, columns
- * scaled to 1 and rows sorted. That QR is backward stable row by row, not accurate: one
+ * island, the rest of the circuit…) and factorises each by a rank-revealing QR, rows then
+ * columns scaled to 1 and rows sorted. That QR is backward stable row by row, not accurate: one
  * step of iterative refinement makes its basic solution `x` accurate on the regular part.
  *
  * The left null vectors `q` (`qᵀ·A = 0`) are the combinations of equations whose
@@ -117,9 +117,13 @@ function analyse(system: MnaSystem, b: readonly number[], values: SourceValues):
       index.map((i) => index.map((j) => (M[i] as number[])[j] as number));
     const a = sub(A);
     const rhs = index.map((i) => b[i] as number);
-    const col = columnScales(a);
-    const qr = new PivotedQR(a.map((r) => r.map((v, j) => v * (col[j] as number))));
-    const solve = (y: readonly number[]) => qr.solve(y).map((v, j) => v * (col[j] as number));
+    const row = columnScales(transpose(a));
+    const col = columnScales(a.map((r, i) => r.map((v) => v * (row[i] as number))));
+    const qr = new PivotedQR(
+      a.map((r, i) => r.map((v, j) => v * (row[i] as number) * (col[j] as number))),
+    );
+    const solve = (y: readonly number[]) =>
+      qr.solve(y.map((v, i) => v * (row[i] as number))).map((v, j) => v * (col[j] as number));
     const residual = (x: readonly number[]) => rhs.map((v, i) => v - dot(a[i] as number[], x));
     const x0 = solve(rhs);
     const x = solve(residual(x0)).map((d, j) => d + (x0[j] as number));
@@ -130,7 +134,7 @@ function analyse(system: MnaSystem, b: readonly number[], values: SourceValues):
         ((stamps.count[g] as number) + (sources.count[g] as number)) *
         ((sources.size[g] as number) + dot(magnitudes[i] as number[], x.map(Math.abs))),
     );
-    const left = qr.leftNullSpace();
+    const left = echelon(qr.leftNullSpace().map((q) => q.map((v, i) => v * (row[i] as number))));
     const t = left.map((q) => dot(q, r));
     const bound = left.map((q) => 4 * Number.EPSILON * dot(q.map(Math.abs), error));
     const consistent = Math.hypot(...t) <= Math.hypot(...bound);
@@ -147,6 +151,38 @@ function blocks(A: readonly (readonly number[])[]): number[][] {
   const sets = new Map<number, number[]>();
   A.forEach((_, i) => sets.set(root(i), [...(sets.get(root(i)) ?? []), i]));
   return [...sets.values()];
+}
+
+function transpose(A: readonly (readonly number[])[]): number[][] {
+  return (A[0] ?? []).map((_, j) => A.map((r) => r[j] as number));
+}
+
+/**
+ * Reduced echelon basis of the span of `vectors`, each scaled to unit length: every
+ * pivot entry is zero in the other vectors, so a block holding several islands gets
+ * one vector per island instead of rounding-level mixtures of them.
+ */
+function echelon(vectors: readonly (readonly number[])[]): number[][] {
+  const rows = vectors.map((v) => [...v]);
+  for (let s = 0; s < rows.length; s++) {
+    let [pr, pc] = [s, 0];
+    for (let r = s; r < rows.length; r++) {
+      (rows[r] as number[]).forEach((v, c) => {
+        if (Math.abs(v) > Math.abs((rows[pr] as number[])[pc] as number)) [pr, pc] = [r, c];
+      });
+    }
+    [rows[s], rows[pr]] = [rows[pr] as number[], rows[s] as number[]];
+    const pivot = rows[s] as number[];
+    const d = pivot[pc] as number;
+    if (d === 0) break;
+    pivot.forEach((v, c) => (pivot[c] = v / d));
+    rows.forEach((row, r) => {
+      const f = row[pc] as number;
+      if (r !== s && f !== 0)
+        row.forEach((v, c) => (row[c] = c === pc ? 0 : v - f * (pivot[c] as number)));
+    });
+  }
+  return rows.map((row) => row.map((v) => v / Math.hypot(...row)));
 }
 
 function dot(u: readonly number[], v: readonly number[]): number {
