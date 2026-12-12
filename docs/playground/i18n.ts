@@ -161,6 +161,8 @@ const en = {
     labelShort: "Name",
     groundLabel: (name: string) =>
       `A label cannot be named ${name}: that name is the ground. Use the ground tool to connect to ground.`,
+    shorted: (id: string) =>
+      `${id} is shorted: its pins are on the same net. A part is only inserted into a wire when nothing else connects between its pins.`,
     textTool: "Text zone",
     textToolShort: "Text",
     rotate: "Rotate",
@@ -352,6 +354,8 @@ const fr: Strings = {
     labelShort: "Nom",
     groundLabel: (name: string) =>
       `Une étiquette ne peut pas s'appeler ${name} : ce nom désigne la masse. Utilisez l'outil masse pour relier à la masse.`,
+    shorted: (id: string) =>
+      `${id} est court-circuité : ses bornes sont sur le même nœud. Un composant n'est inséré dans un fil que si rien d'autre n'y est relié entre ses bornes.`,
     textTool: "Zone de texte",
     textToolShort: "Texte",
     rotate: "Pivoter",
