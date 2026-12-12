@@ -202,9 +202,14 @@ describe("trapezoidal steps at a switching", () => {
     ]);
   });
 
-  it("leave the other methods alone", () => {
-    const { model, ends } = railed((x) => x < 0.75);
-    integrate(model, "gear2", grid, [1], [1], 0.1);
-    expect(ends.slice(1).every((e) => e.endsWith(" 1"))).toBe(true);
+  it.each(["gear2", "euler"] as const)("leave %s alone", (method) => {
+    // Reaching a rail, and leaving one (where "trap" would restart): same steps as without regime.
+    for (const rail of [(x: number) => x < 0.75, (x: number) => x > 0.75]) {
+      const { model } = railed(rail);
+      const plain: StepModel = { ...model };
+      delete plain.regime;
+      const xs = integrate(model, method, grid, [1], [1], 0.1);
+      expect(xs).toEqual(integrate(plain, method, grid, [1], [1], 0.1));
+    }
   });
 });
