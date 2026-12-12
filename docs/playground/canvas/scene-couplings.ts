@@ -76,8 +76,9 @@ function coupling(k: CouplingJSON, a: Part, b: Part, hl: boolean): CouplingItem 
 }
 
 /**
- * Couplings of the compiled circuit `info` between two inductors of `d`
- * (ids matched case-insensitively, as SPICE does). `hl`: highlighted ids.
+ * Couplings of the compiled circuit `info` between two inductors of `d`. Ids
+ * match exactly, as element names do in the engine and in `renderSvg`: `l1` and
+ * `L1` are two parts. `hl`: highlighted ids.
  */
 export function couplings(
   d: Drawing,
@@ -85,12 +86,10 @@ export function couplings(
   hl?: ReadonlySet<string>,
 ): CouplingItem[] {
   if (!info) return [];
-  const inductors = new Map(
-    d.parts.filter((p) => p.kind === "inductor").map((p) => [p.id.toUpperCase(), p]),
-  );
+  const inductors = new Map(d.parts.filter((p) => p.kind === "inductor").map((p) => [p.id, p]));
   return [...info.values()].flatMap((c) => {
     if (c.type !== "coupling") return [];
-    const [a, b] = c.inductors.map((id) => inductors.get(id.toUpperCase()));
+    const [a, b] = c.inductors.map((id) => inductors.get(id));
     return a && b ? [coupling(c, a, b, hl?.has(c.id) ?? false)] : [];
   });
 }

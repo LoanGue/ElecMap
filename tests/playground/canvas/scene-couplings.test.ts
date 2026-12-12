@@ -50,13 +50,19 @@ describe("canvas scene couplings", () => {
     ]);
   });
 
-  it("matches inductor ids case-insensitively and flags a highlighted coupling", () => {
-    const info = infoOf("l1 a 0 1m\nl2 b 0 1m\nR1 a b 1\nk1 l1 l2 0.5\n");
-    const d = drawing(coil("L1", 2, 2, "down"), coil("L2", 8, 2, "down"));
-    const id = [...info.values()].find((c) => c.type === "coupling")?.id ?? "";
-    const [k] = couplings(d, info, new Set([id]));
+  it("matches inductor ids exactly, as renderSvg does, and flags a highlighted coupling", () => {
+    const net = "l1 a 0 1m\nl2 b 0 1m\nL1 a b 1m\nL2 b 0 1m\nR1 a 0 1\nk1 l1 l2 0.5\n";
+    const circuit = new ElecMap(net);
+    const info = new Map(circuit.components().map((c) => [c.id, c]));
+    // Drawn upper-case coils only: they are other parts, so nothing is drawn.
+    const upper = drawing(coil("L1", 2, 2, "down"), coil("L2", 8, 2, "down"));
+    expect(couplings(upper, info)).toEqual([]);
+    const lower = drawing(coil("l1", 2, 2, "down"), coil("l2", 8, 2, "down"));
+    const [k] = couplings(lower, info, new Set(["k1"]));
     expect(k?.hl).toBe(true);
-    expect(k?.label.text).toMatch(/^k1 k = 0\.5$/i);
+    expect(k?.label.text).toBe("k1 k = 0.5");
+    // The SVG export draws that same coupling, between l1 and l2.
+    expect(circuit.toSVG()).toContain('data-id="k1" data-type="coupling"');
   });
 
   it("draws nothing without a compiled circuit or when an inductor is not drawn", () => {
