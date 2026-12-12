@@ -1161,6 +1161,9 @@ body.pg-resizing {
   font-size: 0.78rem;
   color: var(--aside);
 }
+.ed-status:not(:empty) {
+  color: var(--warn);
+}
 .ed-props {
   display: flex;
   flex-wrap: wrap;

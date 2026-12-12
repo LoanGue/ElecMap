@@ -13,7 +13,7 @@ import type { Hosted } from "./canvas/hosted";
 import type { Highlights } from "./probe";
 import type { Strings } from "./i18n";
 import { markTool, paletteHtml, toolbarHtml } from "./editor-toolbar";
-import { clear } from "./edit/operations";
+import { clear, groundName } from "./edit/operations";
 import { onSegment } from "./model";
 import type { Drawing, Kind, Selection } from "./model";
 import { connect, toNetlist } from "./netlist";
@@ -97,6 +97,7 @@ export class CanvasEditor {
 
   load(d: Drawing): void {
     this.field?.ui.close(false);
+    this.notice("");
     this.notified = d;
     this.hosted.ctrl.load(d);
     this.hosted.zoom.fit();
@@ -130,11 +131,17 @@ export class CanvasEditor {
     this.hosted.refresh();
   }
 
+  /** Shows `text` in the status line under the canvas, until the drawing next changes. */
+  private notice(text: string): void {
+    (this.root.querySelector(".ed-status") as HTMLElement).textContent = text;
+  }
+
   private changed(): void {
     const s = this.hosted.ctrl.state();
     markTool(this.root, this.hosted.canvas.parentElement as HTMLElement, s.tool);
     this.follow();
     if (s.drawing === this.notified || s.gesture?.kind === "move") return;
+    this.notice("");
     this.notified = s.drawing;
     this.host.changed(this.netlist());
   }
@@ -166,6 +173,9 @@ export class CanvasEditor {
     const ui = openField(box, place, fieldText(this.drawing, target), (text) => {
       this.field = undefined;
       if (text !== undefined) this.hosted.ctrl.commit(applyField(this.drawing, target, text));
+      const label = target.kind === "text" && target.owner.kind === "label";
+      if (label && text !== undefined && groundName(text.trim()))
+        this.notice(this.host.t.editor.groundLabel(text.trim()));
       this.hosted.canvas.focus();
     });
     this.field = { target, ui };
