@@ -204,6 +204,21 @@ schmitt.transferWarnings("out");
 //    message: "Unstable with a real op-amp (X1 as GAIN=1e5 GBW=1e6): positive feedback, the linear result has no physical meaning" }]
 ```
 
+Every circuit is checked, not only those with ideal op-amps: an inverting stage with its inputs swapped and a finite op-amp is unstable as it stands, and gets the same warning.
+
+```ts
+const swapped = new ElecMap(`
+V1 in 0 1
+R1 in n 1k
+R2 n out 10k
+X1 n 0 out OPAMP GAIN=1e5 GBW=1e6
+`);
+swapped.transferFunction("out").isStable(); // false
+swapped.transferWarnings("out");
+// [{ severity: "warning", code: "POSITIVE_FEEDBACK", componentId: "X1",
+//    message: "Unstable: right-half-plane poles, the circuit leaves its operating point (positive feedback)" }]
+```
+
 ## Response to a sine
 
 `apply` gives the steady-state output for a sine (or a sum of sines) at the input:

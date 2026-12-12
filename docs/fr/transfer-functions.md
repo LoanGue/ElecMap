@@ -204,6 +204,21 @@ schmitt.transferWarnings("out");
 //    message: "Unstable with a real op-amp (X1 as GAIN=1e5 GBW=1e6): positive feedback, the linear result has no physical meaning" }]
 ```
 
+Tout circuit est vérifié, pas seulement ceux qui ont des AOP idéaux : un étage inverseur aux entrées permutées, avec un AOP fini, est instable tel quel et reçoit le même avertissement.
+
+```ts
+const swapped = new ElecMap(`
+V1 in 0 1
+R1 in n 1k
+R2 n out 10k
+X1 n 0 out OPAMP GAIN=1e5 GBW=1e6
+`);
+swapped.transferFunction("out").isStable(); // false
+swapped.transferWarnings("out");
+// [{ severity: "warning", code: "POSITIVE_FEEDBACK", componentId: "X1",
+//    message: "Unstable: right-half-plane poles, the circuit leaves its operating point (positive feedback)" }]
+```
+
 ## Réponse à une sinusoïde
 
 `apply` donne la sortie en régime établi pour une sinusoïde (ou une somme de sinusoïdes) en entrée :

@@ -11,19 +11,19 @@ import type { TransferOptions } from "./transfer";
 export const CHECK_OPAMP = { gain: 1e5, gbw: 1e6 } as const;
 
 /**
- * Checks that the transfer function of a circuit with ideal op-amps (no `gain`)
- * has a physical meaning. An ideal op-amp has no dynamics, so the linear result
- * looks stable even in positive feedback (a comparator, a Schmitt trigger).
- * The same transfer function is computed with each ideal op-amp replaced by
- * {@link CHECK_OPAMP} (rails ignored, other devices linearised at their
- * operating point). Right-half-plane poles there give a `POSITIVE_FEEDBACK`
- * warning. Without ideal op-amps, or if the check fails with an
+ * Checks that a transfer function has a physical meaning: a circuit with
+ * right-half-plane poles leaves its operating point. An ideal op-amp has no
+ * dynamics, so the linear result looks stable even in positive feedback (a
+ * comparator, a Schmitt trigger): the transfer function is computed with each
+ * ideal op-amp replaced by {@link CHECK_OPAMP}, finite op-amps kept, rails
+ * ignored and other devices linearised at their operating point. Right-half-plane
+ * poles there give a `POSITIVE_FEEDBACK` warning. If the check fails with an
  * {@link ElecMapError}, returns `[]`; other errors are rethrown.
  */
 export function feedbackWarnings(system: MnaSystem, options: TransferOptions): ValidationIssue[] {
   const doc = system.circuit.toJSON();
-  const ideal = doc.components.filter((c) => c.type === "opamp" && c.gain === undefined);
-  if (ideal.length === 0) return [];
+  const opamps = doc.components.filter((c) => c.type === "opamp");
+  const ideal = opamps.filter((c) => c.gain === undefined);
   let unstable: boolean;
   try {
     const checked = new MnaSystem(compile(withFiniteOpamps(doc)));
@@ -38,15 +38,24 @@ export function feedbackWarnings(system: MnaSystem, options: TransferOptions): V
   }
   if (!unstable) return [];
   const ids = ideal.map((c) => c.id).join(", ");
+  const message =
+    ideal.length > 0
+      ? `Unstable with a real op-amp (${ids} as GAIN=${sci(CHECK_OPAMP.gain)} GBW=${sci(CHECK_OPAMP.gbw)}): positive feedback, the linear result has no physical meaning`
+      : "Unstable: right-half-plane poles, the circuit leaves its operating point (positive feedback)";
+  // The op-amp to point at: the only ideal one, else the only op-amp.
+  const named = ideal.length > 0 ? ideal : opamps;
   return [
     {
       severity: "warning",
       code: "POSITIVE_FEEDBACK",
-      message: `Unstable with a real op-amp (${ids} as GAIN=1e5 GBW=1e6): positive feedback, the linear result has no physical meaning`,
-      ...(ideal.length === 1 ? { componentId: (ideal[0] as ComponentJSON).id } : {}),
+      message,
+      ...(named.length === 1 ? { componentId: (named[0] as ComponentJSON).id } : {}),
     },
   ];
 }
+
+/** `1e5` for 100000, as in a netlist. */
+const sci = (v: number) => v.toExponential().replace("+", "");
 
 /** The circuit with every ideal op-amp made finite and every rail removed. */
 function withFiniteOpamps(doc: CircuitJSON): CircuitJSON {
