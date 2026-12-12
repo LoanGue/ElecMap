@@ -167,11 +167,7 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
     return (b, guess, t) => {
       const r = newtonSolve(system, A, b, guess, states, {}, false, a, t);
       if (!r) {
-        throw new ElecMapError(
-          "NO_CONVERGENCE",
-          `Transient analysis did not converge at t = ${t} s, even in sub-steps of the time step`,
-          { time: t },
-        );
+        throw new ElecMapError("NO_CONVERGENCE", noConvergenceMessage(system, t), { time: t });
       }
       return r.x;
     };
@@ -256,6 +252,19 @@ export function transient(system: MnaSystem, options: TransientOptions): Transie
     keep.map((i) => xs[i] as number[]),
     keep.map((i) => dxs[i] as number[]),
     (idx) => valuesAt(times[keep[idx] as number] as number),
+  );
+}
+
+/**
+ * Message of a step that did not converge even in sub-steps: a smaller `tStep` would only
+ * repeat them, so it points at the model instead.
+ */
+function noConvergenceMessage(system: MnaSystem, t: number): string {
+  return (
+    `Transient analysis did not converge at t = ${t} s, even in backward-Euler sub-steps ` +
+    `down to 2^-20 of the time step: a smaller tStep would not help. Check the model: ` +
+    `positive feedback without dynamics (an op-amp without GBW), or a missing IC. ` +
+    `Non-linear devices: ${system.nonlinear.map((c) => c.id).join(", ")}`
   );
 }
 
