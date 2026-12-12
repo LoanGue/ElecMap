@@ -176,7 +176,7 @@ r.time
 
 - Dans la bande d'hystérésis, les deux sorties sont solutions. Le calcul DC part de 0 V : la sortie va au rail opposé à l'entrée.
 - Un AOP idéal avec rails utilise un gain en boucle ouverte de 10⁶. Aucune dynamique supplémentaire n'est nécessaire : chaque résolution de Newton part de la réponse en boucle ouverte aux entrées, donc la sortie bascule en un pas de temps au franchissement d'un seuil.
-- Avec `GBW`, la sortie suit le pôle `A/(2π·GBW)` derrière un étage de gain saturé : sa vitesse de balayage vaut environ `VSAT·2π·GBW/A` (940 V/s pour `GAIN=1e5 GBW=1e6`).
+- Avec `GBW`, les rails agissent après le pôle : voir [bande passante et rails](#bande-passante-et-rails).
 - Les analyses petit signal sont linéarisées au point de fonctionnement : un AOP saturé a un gain d'environ 0.
 
 ```ts
@@ -185,9 +185,29 @@ amp.operatingPoint().voltage("out"); // 15.0000005
 amp.transferFunction("out").dcGain(); // 2e-7
 ```
 
+### Bande passante et rails
+
+Avec `GBW`, la sortie suit la réponse à un pôle `A/(1 + s·A/(2π·GBW))` jusqu'à atteindre un rail, s'y arrête, et le quitte dès que les entrées le demandent : les rails ne chargent pas le pôle au-delà de la saturation. Un échelon de 0,5 V dans un étage non inverseur ×10 monte avec la constante de temps en boucle fermée `10/(2π·GBW) ≈ 1,59 µs` ; un échelon de 2 V écrête à 15 V et redescend avec la même constante de temps quand l'entrée retombe à 101 µs :
+
+```ts
+const x10 = (step: number) => `V1 in 0 PULSE(0 ${step} 1u 1n 1n 100u 200u)
+X1 in m out OPAMP GAIN=1e5 GBW=1e6 VSAT=15
+R2 m out 9k
+R1 m 0 1k`;
+const at = (r: TransientResult, t: number) => r.voltage("out")[r.time.findIndex((x) => x >= t)];
+
+const small = new ElecMap(x10(0.5)).transient({ tStop: 20e-6, tStep: 10e-9 });
+[at(small, 2.6e-6), at(small, 20e-6)]; // [3.1697, 4.9995]   5·(1 − e^(−1,6/1,59)) = 3,170
+const big = new ElecMap(x10(2)).transient({ tStop: 110e-6, tStep: 10e-9 });
+[Math.max(...big.voltage("out")), at(big, 102.6e-6)]; // [15, 5.4939]   15·e^(−1,6/1,59) = 5,49
+```
+
+- Un AOP qui bascule par réaction positive (comparateur à hystérésis, astable) avec `GBW` se simule de préférence avec `gear2` ou `euler`, ou avec un pas bien inférieur à `1/(2π·GBW)` : un pas trapézoïdal beaucoup plus long que le pôle oscille à chaque basculement.
+- Un pas de temps dont la résolution de Newton ne converge pas, comme un basculement régénératif plus rapide que le pas, est résolu à nouveau en sous-pas d'Euler implicite, divisés par deux autant que nécessaire.
+
 ### Démarrer un oscillateur
 
-Un oscillateur sans source reste sur son équilibre (`V+ = V− = 0`, sortie à 0 V). Cet équilibre est instable, mais rien dans une simulation n'en écarte le circuit : un vrai montage démarre sur le bruit et les tensions de décalage. `IC=v` sur un AOP à rails maintient sa sortie à `v` pour l'état initial et le premier pas de temps, comme un exercice suppose `Vs = +Vsat` à `t = 0`. Les condensateurs se chargent alors et le circuit oscille. `IC` ne change ni le point de fonctionnement ni les analyses petits signaux, et il est ignoré avec `initial: "op"`.
+Un oscillateur sans source reste sur son équilibre (`V+ = V− = 0`, sortie à 0 V). Cet équilibre est instable, mais rien dans une simulation n'en écarte le circuit : un vrai montage démarre sur le bruit et les tensions de décalage. `IC=v` sur un AOP à rails maintient sa sortie à `v` pour l'état initial et le premier pas de temps, comme un exercice suppose `Vs = +Vsat` à `t = 0`. Avec `GBW`, le pôle part lui aussi chargé à `v`. Les condensateurs se chargent alors et le circuit oscille. `IC` ne change ni le point de fonctionnement ni les analyses petits signaux, et il est ignoré avec `initial: "op"`.
 
 ```ts
 const astable = (ic: string) =>

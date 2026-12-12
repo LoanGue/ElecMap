@@ -176,7 +176,7 @@ r.time
 
 - Inside the hysteresis band both outputs are solutions. The DC solve starts from 0 V: the output goes to the rail opposite to the input.
 - An ideal op-amp with rails uses an open-loop gain of 10⁶. It needs no extra dynamics: each Newton solve starts from the open-loop response to the inputs, so the output switches within one time step when a threshold is crossed.
-- With `GBW`, the output follows the pole `A/(2π·GBW)` behind a saturated gain stage, so it slews at about `VSAT·2π·GBW/A` (940 V/s for `GAIN=1e5 GBW=1e6`).
+- With `GBW`, the rails act after the pole: see [bandwidth and rails](#bandwidth-and-rails).
 - Small-signal analyses are linearised at the operating point: a saturated op-amp has a gain of about 0.
 
 ```ts
@@ -185,9 +185,29 @@ amp.operatingPoint().voltage("out"); // 15.0000005
 amp.transferFunction("out").dcGain(); // 2e-7
 ```
 
+### Bandwidth and rails
+
+With `GBW`, the output follows the single-pole response `A/(1 + s·A/(2π·GBW))` until it reaches a rail, stops there, and leaves it as soon as the inputs call for it: the rails do not wind up the pole. A 0.5 V step into a non-inverting ×10 stage rises with the closed-loop time constant `10/(2π·GBW) ≈ 1.59 µs`; a 2 V step clips at 15 V and comes back down with the same time constant once the input falls at 101 µs:
+
+```ts
+const x10 = (step: number) => `V1 in 0 PULSE(0 ${step} 1u 1n 1n 100u 200u)
+X1 in m out OPAMP GAIN=1e5 GBW=1e6 VSAT=15
+R2 m out 9k
+R1 m 0 1k`;
+const at = (r: TransientResult, t: number) => r.voltage("out")[r.time.findIndex((x) => x >= t)];
+
+const small = new ElecMap(x10(0.5)).transient({ tStop: 20e-6, tStep: 10e-9 });
+[at(small, 2.6e-6), at(small, 20e-6)]; // [3.1697, 4.9995]   5·(1 − e^(−1.6/1.59)) = 3.170
+const big = new ElecMap(x10(2)).transient({ tStop: 110e-6, tStep: 10e-9 });
+[Math.max(...big.voltage("out")), at(big, 102.6e-6)]; // [15, 5.4939]   15·e^(−1.6/1.59) = 5.49
+```
+
+- An op-amp switching by positive feedback (a comparator with hysteresis, an astable) with `GBW` is best simulated with `gear2` or `euler`, or a step well below `1/(2π·GBW)`: a trapezoidal step much longer than the pole rings at each switching.
+- A time step whose Newton solve does not converge, such as a regenerative switching faster than the step, is solved again in backward-Euler sub-steps, halved as needed.
+
 ### Starting an oscillator
 
-An oscillator with no source sits on its equilibrium (`V+ = V− = 0`, output 0 V). That equilibrium is unstable, but nothing in a simulation moves the circuit off it: a real circuit starts from noise and offsets. `IC=v` on an op-amp with rails holds its output at `v` for the initial state and the first time step, as an exercise assumes `Vs = +Vsat` at `t = 0`. The capacitors then charge from it and the circuit oscillates. `IC` changes neither the operating point nor small-signal analyses, and is ignored with `initial: "op"`.
+An oscillator with no source sits on its equilibrium (`V+ = V− = 0`, output 0 V). That equilibrium is unstable, but nothing in a simulation moves the circuit off it: a real circuit starts from noise and offsets. `IC=v` on an op-amp with rails holds its output at `v` for the initial state and the first time step, as an exercise assumes `Vs = +Vsat` at `t = 0`. With `GBW`, the pole starts charged to `v` as well. The capacitors then charge from it and the circuit oscillates. `IC` changes neither the operating point nor small-signal analyses, and is ignored with `initial: "op"`.
 
 ```ts
 const astable = (ic: string) =>
