@@ -6,6 +6,7 @@ import {
   NAME_FONT,
   NOTE,
   noteOutline,
+  PLACEHOLDER_WIDTH,
   sceneText,
   VALUE_FONT,
   wrapText,
@@ -32,9 +33,15 @@ const texts = (d: Drawing, opts = plain, more: Partial<SceneOptions> = {}) =>
 
 const one = (p: Part, opts = plain) => texts({ ...emptyDrawing(), parts: [p] }, opts);
 
-/** Text, anchor and box of each item. */
+/** Text, anchor and box of each item; a placeholder shows as `[role]`. */
 const brief = (items: ReturnType<typeof texts>) =>
-  items.map((i) => [i.text, i.align, i.x, i.y, i.box]);
+  items.map((i) => [
+    i.placeholder && i.owner.kind === "part" ? `[${i.owner.role}]` : i.text,
+    i.align,
+    i.x,
+    i.y,
+    i.box,
+  ]);
 
 describe("canvas scene text", () => {
   it("centres the name above and the value below a horizontal two-pin part", () => {
@@ -51,13 +58,30 @@ describe("canvas scene text", () => {
       ["R2", "start", 26, 37, { x: 26, y: 25, width: 14, height: 15 }],
       ["1k", "start", 26, 55, { x: 26, y: 43, width: 14, height: 15 }],
     ]);
+    // The shown line on the middle; the empty one a line below (value) or above (name).
     expect(brief(one({ ...p, value: "" }))).toEqual([
       ["R2", "start", 26, 46, { x: 26, y: 34, width: 14, height: 15 }],
+      ["[value]", "start", 26, 58, { x: 26, y: 46, width: PLACEHOLDER_WIDTH, height: 15 }],
     ]);
     const unnamed = { ...plain, labelOf: () => ({ name: "", value: "1k" }) };
     expect(brief(one(p, unnamed))).toEqual([
+      ["[name]", "start", 26, 34, { x: 26, y: 22, width: PLACEHOLDER_WIDTH, height: 15 }],
       ["1k", "start", 26, 46, { x: 26, y: 34, width: 14, height: 15 }],
     ]);
+  });
+
+  it("leaves an empty value a placeholder: a box with no text, centred where the value goes", () => {
+    const p: Part = { id: "D1", kind: "diode", x: 0, y: 0, dir: "right", value: "" };
+    const [name, value] = one(p);
+    expect(name?.placeholder).toBeUndefined();
+    expect(value).toMatchObject({
+      owner: { kind: "part", id: "D1", role: "value" },
+      text: "",
+      placeholder: true,
+      x: 40,
+      y: 37,
+      box: { x: 40 - PLACEHOLDER_WIDTH / 2, y: 25, width: PLACEHOLDER_WIDTH, height: 15 },
+    });
   });
 
   it("uses fixed fonts: 12 px sans for parts, bold names, 12 px bold mono for labels", () => {
@@ -74,6 +98,7 @@ describe("canvas scene text", () => {
     ]);
     const unnamed = { ...plain, labelOf: () => ({ name: "", value: "TL071" }) };
     expect(brief(one(p, unnamed))).toEqual([
+      ["[name]", "start", 156, 252, { x: 156, y: 240, width: PLACEHOLDER_WIDTH, height: 15 }],
       ["TL071", "start", 156, 264, { x: 156, y: 252, width: 35, height: 15 }],
     ]);
   });

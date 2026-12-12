@@ -2,7 +2,9 @@
  * Text of the canvas scene: the name and value of each part and the name of
  * each net label, in world pixels (`CELL` per grid unit), placed as the
  * engine's schematics place them (`placed().labelAt` read by `renderSvg`).
- * Each item has a box, the edit target for hit testing. Strings
+ * Each item has a box, the edit target for hit testing. An empty name or
+ * value gets a placeholder: a box with no text, so it can still be edited in
+ * place. Strings
  * and text widths are injected: no DOM, no canvas.
  */
 import type { Drawing, Note, Part, Selection } from "../model";
@@ -44,10 +46,12 @@ export interface TextItem {
   hl: boolean;
   /** Box around the text (labels: their whole tag), in world pixels. */
   box: Box;
+  /** An empty name or value: nothing to paint, only an edit target of `PLACEHOLDER_WIDTH`. */
+  placeholder?: true;
 }
 
 export interface TextOptions {
-  /** Strings shown for a part; an empty string draws nothing. */
+  /** Strings shown for a part; an empty string draws nothing but leaves a placeholder. */
   labelOf: (p: Part) => { name: string; value: string };
   /** Width of `text` in `font`, in world pixels. */
   measure: (text: string, font: TextFont) => number;
@@ -106,6 +110,9 @@ function noteBox(item: Note, measure: (line: string) => number): { lines: string
 
 const r = (n: number): number => Math.round(n * 100) / 100;
 
+/** Width of a placeholder box, in world pixels: four 12 px characters or so. */
+export const PLACEHOLDER_WIDTH = 4 * VALUE_FONT.size;
+
 /** Baseline anchors (grid units) of a part's name and value, as `renderSvg` draws them. */
 function anchors(p: Part, both: boolean) {
   const { x, y, align } = placed(p, ["a", "b", "c"], undefined).labelAt;
@@ -127,22 +134,39 @@ function box(x: number, y: number, width: number, align: TextItem["align"], f: T
   return { x: r(left), y: r(y - f.size), width: r(width), height: r(f.size * 1.25) };
 }
 
+/**
+ * Name and value of a part. A shown line keeps its place. An empty one beside
+ * the part goes one line below the name (value) or above the value (name),
+ * not on top of the shown line; under or over a part, lines have fixed places.
+ */
 function partText(p: Part, hl: boolean, opts: TextOptions): TextItem[] {
   const { name, value } = opts.labelOf(p);
   const a = anchors(p, name !== "" && value !== "");
+  const line = NAME_FONT.size / CELL;
+  if (a.align === "start" && value === "") a.value = { x: a.name.x, y: a.name.y + line };
+  else if (a.align === "start" && name === "") a.name = { x: a.value.x, y: a.value.y - line };
   const lines = [
     { role: "name" as const, text: name, at: a.name, font: NAME_FONT },
     { role: "value" as const, text: value, at: a.value, font: VALUE_FONT },
   ];
-  return lines
-    .filter((l) => l.text !== "")
-    .map(({ role, text, at, font }) => {
-      const x = r(at.x * CELL);
-      const y = r(at.y * CELL);
-      const width = opts.measure(text, font);
-      const owner: TextOwner = { kind: "part", id: p.id, role };
-      return { owner, text, x, y, align: a.align, font, hl, box: box(x, y, width, a.align, font) };
-    });
+  return lines.map(({ role, text, at, font }) => {
+    const x = r(at.x * CELL);
+    const y = r(at.y * CELL);
+    const empty = text === "";
+    const width = empty ? PLACEHOLDER_WIDTH : opts.measure(text, font);
+    const owner: TextOwner = { kind: "part", id: p.id, role };
+    const item = {
+      owner,
+      text,
+      x,
+      y,
+      align: a.align,
+      font,
+      hl,
+      box: box(x, y, width, a.align, font),
+    };
+    return empty ? { ...item, placeholder: true as const } : item;
+  });
 }
 
 /**
