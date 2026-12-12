@@ -145,9 +145,10 @@ describe("playground transient panel", () => {
   });
 
   it("uses the step when positive, floored at tStop / 20000", () => {
+    // LADDER has DC sources only: no source breakpoint adds a point to the grid.
     const points = (tStep: string) =>
-      panel(RC, { traces: ["out"], tStop: "1m", tStep }).calls[0]?.options.panels[0]?.series[0]?.x
-        .length;
+      panel(LADDER, { traces: ["out"], tStop: "1m", tStep }).calls[0]?.options.panels[0]?.series[0]
+        ?.x.length;
     expect(points("")).toBe(1001);
     expect(points("0")).toBe(1001);
     expect(points("100u")).toBe(11);
@@ -164,7 +165,8 @@ describe("playground transient panel", () => {
           method,
         }).calls[0]?.options.panels[0]?.series[0]?.y,
       );
-    expect(last("gear2")).toBeCloseTo(0.6305, 3);
+    // Exact: 1 − 1/e = 0.6321; gear2 restarts with graded sub-steps after the 1 ns edge.
+    expect(last("gear2")).toBeCloseTo(0.6333, 3);
     expect(last("euler")).toBeCloseTo(0.6145, 3);
   });
 
