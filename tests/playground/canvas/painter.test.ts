@@ -32,6 +32,7 @@ const NO_PARTS: Scene = {
   symbols: [],
   grounds: [],
   labels: [],
+  couplings: [],
   outlines: [],
 };
 

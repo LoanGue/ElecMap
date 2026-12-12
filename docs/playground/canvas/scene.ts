@@ -2,8 +2,8 @@
  * Scene of the canvas editor: what to draw for a drawing, as plain data in
  * world pixels (`CELL` per grid unit). Wires, junction dots, free pins,
  * symbols (sprite key and translation), ground and label markers, the ghost
- * of the part being placed, the wire being drawn, selection outlines and the
- * highlight flags. No text (scene-text.ts) and no canvas calls (the painter).
+ * of the part being placed, the wire being drawn, selection outlines, magnetic
+ * couplings (scene-couplings.ts) and the highlight flags. No text (scene-text.ts) and no canvas calls (the painter).
  */
 import type { ComponentJSON } from "../../../src";
 import { onSegment, pinsOf, TWO_TERMINAL } from "../model";
@@ -12,6 +12,8 @@ import { connect } from "../netlist";
 import type { Connectivity } from "../netlist";
 import { liveNodes } from "../edit/fitting";
 import { bodyOf } from "../edit/moves";
+import { couplings } from "./scene-couplings";
+import type { CouplingItem } from "./scene-couplings";
 import { CELL, spriteKey } from "./sprites";
 import type { SpriteCache, SpriteKey, SymbolStyle } from "./sprites";
 
@@ -72,6 +74,8 @@ export interface Scene {
   symbols: SymbolItem[];
   grounds: MarkerItem[];
   labels: MarkerItem[];
+  /** Magnetic couplings between drawn inductors, from the compiled circuit. */
+  couplings: CouplingItem[];
   ghost?: GhostItem;
   /** Wire being drawn, as a polyline (repeated points dropped). */
   preview?: Pt[];
@@ -90,7 +94,7 @@ export interface SceneOptions {
   /** Wire being drawn: start, bend(s), end, in grid units. */
   preview?: Pt[];
   selection?: Selection;
-  /** Highlighted node names (`0`, `n3`, `out`) and part ids. */
+  /** Highlighted node names (`0`, `n3`, `out`) and part (or coupling) ids. */
   highlight?: { nodes?: ReadonlySet<string>; parts?: ReadonlySet<string> };
 }
 
@@ -211,6 +215,7 @@ export function scene(d: Drawing, opts: SceneOptions): Scene {
     })),
     grounds: d.grounds.map(marker),
     labels: d.labels.map(marker),
+    couplings: couplings(d, opts.info, parts),
     outlines: outlines(d, opts.selection),
   };
   const g = opts.ghost;
