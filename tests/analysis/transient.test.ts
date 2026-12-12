@@ -233,3 +233,17 @@ describe("transient analysis", () => {
     expect(() => c.transient({ tStep: 1e-5, tStop: 1e-3 })).toThrow(expected);
   });
 });
+
+describe("transient NO_CONVERGENCE", () => {
+  it("says the step was already subdivided and points at the model", () => {
+    // From 0.5 ms the source has no solution: V(a) = 1 if V(a) ≤ 0, −1 otherwise.
+    const c = new ElecMap(`B1 a 0 V=if(time > 0.5m, if(V(a) > 0, -1, 1), 0)
+R1 a 0 1k`);
+    const run = () => c.transient({ tStop: 1e-3, tStep: 1e-5 });
+    expect(run).toThrow(expect.objectContaining({ code: "NO_CONVERGENCE" }));
+    expect(run).toThrow(/sub-steps down to 2\^-20 of the time step/);
+    expect(run).toThrow(/a smaller tStep would not help/);
+    expect(run).toThrow(/without GBW/);
+    expect(run).toThrow(/Non-linear devices: B1$/);
+  });
+});

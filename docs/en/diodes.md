@@ -265,6 +265,25 @@ try {
 
 In a transient, a step that does not converge is solved again in backward-Euler sub-steps, halved up to 20 times. Only when those fail too does it throw `NO_CONVERGENCE` with `details.time`: a smaller `tStep` would not help, and the cause is usually the model (positive feedback without dynamics, an op-amp without `GBW`).
 
+A source with no solution past 0.5 ms shows the message:
+
+```ts
+try {
+  new ElecMap("B1 a 0 V=if(time > 0.5m, if(V(a) > 0, -1, 1), 0)\nR1 a 0 1k").transient({
+    tStop: 1e-3,
+    tStep: 1e-5,
+  });
+} catch (e) {
+  e.code; // "NO_CONVERGENCE"
+  e.details; // { time: 0.0005000000095367432 }, end of the last sub-step tried
+  e.message;
+  // "Transient analysis did not converge at t = 0.0005000000095367432 s, even in backward-Euler
+  //  sub-steps down to 2^-20 of the time step: a smaller tStep would not help. Check the model:
+  //  positive feedback without dynamics (an op-amp without GBW), or a missing IC.
+  //  Non-linear devices: B1"
+}
+```
+
 ## Limitations
 
 - Temperature effects (`XTI`, `EG`) and noise are not modelled.

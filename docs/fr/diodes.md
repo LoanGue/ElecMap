@@ -265,6 +265,25 @@ try {
 
 En transitoire, un pas qui ne converge pas est résolu à nouveau en sous-pas d'Euler implicite, divisés par deux jusqu'à 20 fois. Ce n'est que si eux aussi échouent qu'il lève `NO_CONVERGENCE` avec `details.time` : un `tStep` plus petit n'aiderait pas, et la cause tient d'ordinaire au modèle (réaction positive sans dynamique, AOP sans `GBW`).
 
+Une source sans solution après 0,5 ms montre le message :
+
+```ts
+try {
+  new ElecMap("B1 a 0 V=if(time > 0.5m, if(V(a) > 0, -1, 1), 0)\nR1 a 0 1k").transient({
+    tStop: 1e-3,
+    tStep: 1e-5,
+  });
+} catch (e) {
+  e.code; // "NO_CONVERGENCE"
+  e.details; // { time: 0.0005000000095367432 }, fin du dernier sous-pas essayé
+  e.message;
+  // "Transient analysis did not converge at t = 0.0005000000095367432 s, even in backward-Euler
+  //  sub-steps down to 2^-20 of the time step: a smaller tStep would not help. Check the model:
+  //  positive feedback without dynamics (an op-amp without GBW), or a missing IC.
+  //  Non-linear devices: B1"
+}
+```
+
 ## Limites
 
 - Les effets de la température (`XTI`, `EG`) et le bruit ne sont pas modélisés.
