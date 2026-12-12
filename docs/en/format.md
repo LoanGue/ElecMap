@@ -264,6 +264,8 @@ In the [playground](https://loangue.github.io/ElecMap/playground/), the **SPICE*
 | `SHORTED_COMPONENT`   | warning  | Both terminals on the same node                              |
 | `DANGLING_NODE`       | warning  | Node connected to a single terminal                          |
 
+`ElecMap.transferWarnings` returns two more warning codes, described in [Transfer functions](transfer-functions.md): `POSITIVE_FEEDBACK` (right-half-plane poles) and `FEEDBACK_CHECK_FAILED` (the positive-feedback check could not run).
+
 ## Compiled circuit
 
 `CompiledCircuit` is immutable (its document is deeply frozen):

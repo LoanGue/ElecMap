@@ -264,6 +264,8 @@ Dans le [playground](https://loangue.github.io/ElecMap/playground/), les entrée
 | `SHORTED_COMPONENT`   | avertissement | Les deux bornes sur le même nœud                                            |
 | `DANGLING_NODE`       | avertissement | Nœud relié à une seule borne                                                |
 
+`ElecMap.transferWarnings` renvoie deux autres codes d'avertissement, décrits dans [Fonctions de transfert](transfer-functions.md) : `POSITIVE_FEEDBACK` (pôles à partie réelle positive) et `FEEDBACK_CHECK_FAILED` (la vérification de réaction positive n'a pas pu s'exécuter).
+
 ## Circuit compilé
 
 `CompiledCircuit` est immuable (son document est gelé en profondeur) :
