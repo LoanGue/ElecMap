@@ -157,6 +157,7 @@ export class CanvasEditor {
   private effect(e: Effect): void {
     if (e.kind === "edit") this.edit({ kind: "text", owner: e.owner });
     else if (e.kind === "note") this.edit({ kind: "new-note", at: e.at });
+    else if (e.kind === "shorted") this.notice(this.host.t.editor.shorted(e.id));
     const p = e.kind === "probe" ? probeOf(this.drawing, e.selection) : undefined;
     if (p) this.host.probe(p.kind, p.value);
   }

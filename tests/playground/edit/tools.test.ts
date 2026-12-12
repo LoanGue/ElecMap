@@ -88,7 +88,7 @@ describe("playground editor tools", () => {
   it("drags a part onto a nearby wire and inserts it on release, in one undo step", () => {
     const from = { x: 8, y: 10 };
     const at = { x: 8.3, y: 0.8 };
-    const { state, records } = run(
+    const { state, records, effects } = run(
       start(),
       { kind: "dragStart", from, at: from, hit: R1 },
       { kind: "drag", from, at: { x: 8, y: 5 } },
@@ -102,6 +102,36 @@ describe("playground editor tools", () => {
     ]);
     expect(records).toEqual([start().drawing]);
     expect(state.gesture).toBeUndefined();
+    expect(effects).toEqual([]);
+  });
+
+  it("reports a part left shorted on a wire it could not cut (a ground between its pins)", () => {
+    const grounded = { grounds: [{ x: 8, y: 0 }] };
+    const placing = setTool(start(grounded), { kind: "place", part: "resistor" });
+    const placed = run(placing, { kind: "click", at: { x: 8, y: 0 } });
+    expect(part(placed.state, "R2")).toMatchObject({ x: 6, y: 0 });
+    expect(placed.effects).toEqual([{ kind: "shorted", id: "R2" }]);
+    const from = { x: 8, y: 10 };
+    const dropped = run(
+      start(grounded),
+      { kind: "dragStart", from, at: from, hit: R1 },
+      { kind: "dragEnd", from, at: { x: 8, y: 0 } },
+    );
+    expect(part(dropped.state, "R1")).toMatchObject({ x: 6, y: 0 });
+    expect(dropped.effects).toEqual([{ kind: "shorted", id: "R1" }]);
+    const free = run(setTool(start(), { kind: "place", part: "resistor" }), {
+      kind: "click",
+      at: { x: 8, y: 0 },
+    });
+    expect(free.effects).toEqual([]);
+    const bridged = { wires: [{ x1: 6, y1: 10, x2: 10, y2: 10 }] };
+    const moved = run(
+      start(bridged),
+      { kind: "dragStart", from, at: from, hit: R1 },
+      { kind: "dragEnd", from, at: { x: 8, y: 20 } },
+    );
+    expect(moved.records).toHaveLength(1);
+    expect(moved.effects).toEqual([]);
   });
 
   it("records nothing for a drag that ends where it began, and Escape puts a drag back", () => {

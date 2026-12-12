@@ -11,10 +11,11 @@ import type { Drawing, Pt } from "../model";
 import { selectionOf } from "../canvas/hit";
 import type { Hit } from "../canvas/hit";
 import { settle, snap } from "./drop";
+import { shorted } from "./fitting";
 import type { Landing } from "./drop";
 import { move } from "./moves";
 import type { Move } from "./moves";
-import type { Gesture, Step, ToolState } from "./tools";
+import type { Effect, Gesture, Step, ToolState } from "./tools";
 import { addWire } from "./wiring";
 
 export const grid = (p: Pt): Pt => ({ x: Math.round(p.x), y: Math.round(p.y) });
@@ -82,6 +83,13 @@ function moved(g: Extract<Gesture, { kind: "move" }>, from: Pt, at: Pt, final: b
   return move(d, { kind: t.kind, index: t.index, to: { x: old.x + dx, y: old.y + dy } });
 }
 
+/** A `shorted` effect when the drop left the dragged part shorted on a wire, as it was not before. */
+function shortedBy(g: Extract<Gesture, { kind: "move" }>, drawing: Drawing): Effect[] {
+  const t = g.target;
+  if (t.kind !== "part" || !shorted(drawing, t.id) || shorted(g.from, t.id)) return [];
+  return [{ kind: "shorted", id: t.id }];
+}
+
 /** One drag step: the item follows the pointer; a pulled wire only moves the cursor. */
 export function drag(s: ToolState, from: Pt, at: Pt): ToolState {
   const g = s.gesture;
@@ -97,7 +105,8 @@ export function dragEnd(s: ToolState, from: Pt, at: Pt): Step {
     const drawing = moved(g, from, at, true);
     const changed = JSON.stringify(drawing) !== JSON.stringify(g.from);
     const state = { ...base, drawing: changed ? drawing : g.from };
-    return changed ? { state, record: g.from, effects: [] } : { state, effects: [] };
+    if (!changed) return { state, effects: [] };
+    return { state, record: g.from, effects: shortedBy(g, drawing) };
   }
   if (g?.kind === "wire" && g.temporary) {
     const drawing = addWire(s.drawing, g.start, grid(at));

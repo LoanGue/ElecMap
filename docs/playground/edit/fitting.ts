@@ -7,6 +7,7 @@
  */
 import { onSegment as on, pinsOf } from "../model";
 import type { Drawing } from "../model";
+import { connect } from "../netlist";
 import type { Pt, Wire } from "../routing";
 import { endsOf, segment } from "../wires";
 
@@ -37,6 +38,16 @@ export function contacts(d: Drawing, except?: string): Pt[] {
     ...d.labels,
     ...d.nodes,
   ];
+}
+
+/** Two pins or more of part `id` are on one same net: the part is shorted. What a
+ * placement or a drop leaves when a junction kept it from cutting the wire under it. */
+export function shorted(d: Drawing, id: string): boolean {
+  const p = d.parts.find((q) => q.id === id);
+  if (!p) return false;
+  const { node } = connect(d);
+  const nets = pinsOf(p).map((q) => node.get(`${q.x},${q.y}`));
+  return new Set(nets).size < nets.length;
 }
 
 /** No connection point strictly between the two pins: cutting the wire there

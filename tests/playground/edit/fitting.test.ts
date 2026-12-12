@@ -4,8 +4,11 @@ import {
   insert,
   liveNodes,
   nodesMade,
+  shorted,
   withNodes,
 } from "../../../docs/playground/edit/fitting";
+import { emptyDrawing } from "../../../docs/playground/model";
+import type { Drawing } from "../../../docs/playground/model";
 import type { Pt, Wire } from "../../../docs/playground/routing";
 
 const bar: Wire = { x1: 0, y1: 0, x2: 10, y2: 0 };
@@ -87,5 +90,29 @@ describe("withNodes and liveNodes", () => {
     expect(liveNodes(nodes, [bar])).toEqual([pt(4, 0)]);
     const halves = insert([bar], [pt(3, 0), pt(7, 0)]);
     expect(liveNodes([pt(4, 0)], halves)).toEqual([]);
+  });
+});
+
+describe("shorted", () => {
+  const r = { id: "R1", kind: "resistor", x: 2, y: 0, dir: "right", value: "1k" } as const;
+  const d = (p: Partial<Drawing>): Drawing => ({ ...emptyDrawing(), parts: [r], ...p });
+
+  it("finds a part whose pins share a net, through a wire, a junction or a label name", () => {
+    expect(shorted(d({ wires: [bar] }), "R1")).toBe(true);
+    const split = [
+      { ...bar, x2: 4 },
+      { ...bar, x1: 4 },
+    ];
+    expect(shorted(d({ wires: split }), "R1")).toBe(true);
+    const labels = [
+      { x: 2, y: 0, name: "a" },
+      { x: 6, y: 0, name: "a" },
+    ];
+    expect(shorted(d({ labels }), "R1")).toBe(true);
+  });
+
+  it("leaves a part across two nets, and an unknown id, alone", () => {
+    expect(shorted(d({ wires: insert([bar], [pt(2, 0), pt(6, 0)]) }), "R1")).toBe(false);
+    expect(shorted(d({ wires: [bar] }), "C1")).toBe(false);
   });
 });
