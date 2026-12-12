@@ -14,6 +14,9 @@ export function opampIssues(c: OpAmp): string[] {
       issues.push(`${c.id}: vpos and vneg go together, with vpos > vneg`);
     }
   }
+  if (c.sr !== undefined && (c.gbw === undefined || c.vpos === undefined)) {
+    issues.push(`${c.id}: sr needs gbw and the rails vpos and vneg`);
+  }
   if (c.ic !== undefined && c.vpos === undefined) {
     issues.push(`${c.id}: ic needs the rails vpos and vneg`);
   }

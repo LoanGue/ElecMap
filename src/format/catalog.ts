@@ -104,6 +104,7 @@ export const COMPONENT_CATALOG: Readonly<Record<ComponentType, ComponentSpec>> =
       gbw: [false, "positive"],
       vpos: [false, "any"],
       vneg: [false, "any"],
+      sr: [false, "positive"],
       ic: [false, "any"],
     },
   },

@@ -20,7 +20,7 @@
  * | `Hname n+ n- Vctrl r` | CCVS |
  * | `Bname n+ n- V=expression` / `I=expression` | behavioural source |
  * | `Kname L1 L2 k` | coupled inductors |
- * | `Xname in+ in- out OPAMP [GAIN=a] [GBW=f] [VSAT=v \| VPOS=v VNEG=v] [IC=v]` | op-amp (ElecMap extension) |
+ * | `Xname in+ in- out OPAMP [GAIN=a] [GBW=f] [VSAT=v \| VPOS=v VNEG=v] [SR=v] [IC=v]` | op-amp (ElecMap extension) |
  * | `Sname n1 n2 ON\|OFF [RON=r] [ROFF=r]` | fixed switch (ElecMap extension) |
  * | `Dname anode cathode [model] [area] [IS=… N=… RS=… BV=…]` | diode / zener |
  * | `Qname c b e [substrate] model [area]` | bipolar transistor (`NPN` / `PNP` cards) |
@@ -788,6 +788,12 @@ function parseElement(
         comp.vpos = num(vpos, `${id} VPOS`, line);
         comp.vneg = num(vneg, `${id} VNEG`, line);
       }
+      const sr = params.get("SR");
+      if (sr !== undefined) {
+        if (comp.vpos === undefined || comp.gbw === undefined)
+          fail(`${id}: SR needs GBW and VSAT or VPOS / VNEG`, line);
+        comp.sr = num(sr, `${id} SR`, line);
+      }
       const ic = params.get("IC");
       if (ic !== undefined) {
         if (comp.vpos === undefined) fail(`${id}: IC needs VSAT or VPOS / VNEG`, line);
@@ -1200,6 +1206,7 @@ export function componentToSpice(
         ...(c.gain === undefined ? [] : [`GAIN=${formatSpice(c.gain)}`]),
         ...(c.gbw === undefined ? [] : [`GBW=${formatSpice(c.gbw)}`]),
         ...railParams(c),
+        ...(c.sr === undefined ? [] : [`SR=${formatSpice(c.sr)}`]),
         ...(c.ic === undefined ? [] : [`IC=${formatSpice(c.ic)}`]),
       ].join(" ");
     case "switch":

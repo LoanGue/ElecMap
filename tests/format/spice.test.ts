@@ -231,7 +231,7 @@ describe("parseSpice rejects ignored tokens (#167)", () => {
     const e = error("X1 in m out OPAMP GWB=1meg");
     expect(e.code).toBe("PARSE_ERROR");
     expect(e.message).toBe(
-      'Line 1: X1: unknown op-amp parameter "GWB" (accepted: GAIN, GBW, VSAT, VPOS, VNEG, IC)',
+      'Line 1: X1: unknown op-amp parameter "GWB" (accepted: GAIN, GBW, VSAT, VPOS, VNEG, SR, IC)',
     );
   });
 

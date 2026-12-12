@@ -15,7 +15,7 @@ export interface SourceLine {
 }
 
 /** Parameters of an `X… OPAMP` line. */
-export const OPAMP_PARAMS: readonly string[] = ["GAIN", "GBW", "VSAT", "VPOS", "VNEG", "IC"];
+export const OPAMP_PARAMS: readonly string[] = ["GAIN", "GBW", "VSAT", "VPOS", "VNEG", "SR", "IC"];
 
 function reject(message: string, line: number): never {
   throw new ElecMapError("PARSE_ERROR", `Line ${line}: ${message}`, { line });

@@ -71,6 +71,7 @@ function withFiniteOpamps(doc: CircuitJSON): CircuitJSON {
     const linear = { ...c };
     delete linear.vpos;
     delete linear.vneg;
+    delete linear.sr;
     return c.gain === undefined ? { ...linear, ...CHECK_OPAMP } : linear;
   });
   return { ...doc, components };
