@@ -187,7 +187,7 @@ amp.transferFunction("out").dcGain(); // 2e-7
 
 ### Bandwidth and rails
 
-With `GBW`, the output follows the single-pole response `A/(1 + s·A/(2π·GBW))` until it reaches a rail, stops there, and leaves it as soon as the inputs call for it: the rails do not wind up the pole. A 0.5 V step into a non-inverting ×10 stage rises with the closed-loop time constant `10/(2π·GBW) ≈ 1.59 µs`; a 2 V step clips at 15 V and comes back down with the same time constant once the input falls at 101 µs:
+With `GBW`, the output follows the single-pole response `A/(1 + s·A/(2π·GBW))` until it reaches a rail, stops there (a regenerative switching may pass it by a fraction of a percent with a long step), and leaves it as soon as the inputs call for it: the rails do not wind up the pole. A 0.5 V step into a non-inverting ×10 stage rises with the closed-loop time constant `10/(2π·GBW) ≈ 1.59 µs`; a 2 V step clips at 15 V and comes back down with the same time constant once the input falls at 101 µs:
 
 ```ts
 const x10 = (step: number) => `V1 in 0 PULSE(0 ${step} 1u 1n 1n 100u 200u)

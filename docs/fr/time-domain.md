@@ -187,7 +187,7 @@ amp.transferFunction("out").dcGain(); // 2e-7
 
 ### Bande passante et rails
 
-Avec `GBW`, la sortie suit la réponse à un pôle `A/(1 + s·A/(2π·GBW))` jusqu'à atteindre un rail, s'y arrête, et le quitte dès que les entrées le demandent : les rails ne chargent pas le pôle au-delà de la saturation. Un échelon de 0,5 V dans un étage non inverseur ×10 monte avec la constante de temps en boucle fermée `10/(2π·GBW) ≈ 1,59 µs` ; un échelon de 2 V écrête à 15 V et redescend avec la même constante de temps quand l'entrée retombe à 101 µs :
+Avec `GBW`, la sortie suit la réponse à un pôle `A/(1 + s·A/(2π·GBW))` jusqu'à atteindre un rail, s'y arrête (un basculement régénératif peut le dépasser d'une fraction de pour cent avec un pas long), et le quitte dès que les entrées le demandent : les rails ne chargent pas le pôle au-delà de la saturation. Un échelon de 0,5 V dans un étage non inverseur ×10 monte avec la constante de temps en boucle fermée `10/(2π·GBW) ≈ 1,59 µs` ; un échelon de 2 V écrête à 15 V et redescend avec la même constante de temps quand l'entrée retombe à 101 µs :
 
 ```ts
 const x10 = (step: number) => `V1 in 0 PULSE(0 ${step} 1u 1n 1n 100u 200u)
