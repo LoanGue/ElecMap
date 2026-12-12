@@ -527,9 +527,9 @@ export class ElecMap {
   }
 
   /**
-   * Warnings on {@link ElecMap.transferFunction}: `POSITIVE_FEEDBACK` when an
-   * ideal op-amp sits in positive feedback, so that the linear result has no
-   * physical meaning (checked with each ideal op-amp as `GAIN=1e5 GBW=1e6`).
+   * Warnings on {@link ElecMap.transferFunction}: `POSITIVE_FEEDBACK` when the
+   * circuit has right-half-plane poles, checked with each ideal op-amp as
+   * `GAIN=1e5 GBW=1e6` (an ideal op-amp in positive feedback looks stable).
    *
    * @example
    * ```ts
