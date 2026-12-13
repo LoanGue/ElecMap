@@ -1,6 +1,6 @@
 {
   "name": "elecmap",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Electrical circuit analysis in TypeScript: DC, AC and transient simulation, numeric and symbolic transfer functions, impedances, sensitivities and SVG schematics from a SPICE netlist or JSON. Zero dependencies, runs in Node.js and the browser.",
   "license": "MIT",
   "author": "Loan Gue",

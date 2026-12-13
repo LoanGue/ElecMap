@@ -1,5 +1,11 @@
 # elecmap
 
+## 0.1.1
+
+### Patch Changes
+
+- 1ae513c: The npm description lists every analysis (DC, AC, transient, symbolic transfer functions, sensitivities) and the keywords cover simulation, SPICE, LTspice, ngspice, op-amps and filters.
+
 ## 0.1.0
 
 ### Minor Changes
