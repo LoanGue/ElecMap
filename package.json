@@ -1,7 +1,7 @@
 {
   "name": "elecmap",
   "version": "0.1.0",
-  "description": "TypeScript engine for electrical circuit analysis: transfer functions, node voltages, branch currents, equivalent impedances and SVG schematics from a SPICE netlist or JSON.",
+  "description": "Electrical circuit analysis in TypeScript: DC, AC and transient simulation, numeric and symbolic transfer functions, impedances, sensitivities and SVG schematics from a SPICE netlist or JSON. Zero dependencies, runs in Node.js and the browser.",
   "license": "MIT",
   "author": "Loan Gue",
   "repository": {
@@ -12,15 +12,28 @@
   "bugs": "https://github.com/LoanGue/ElecMap/issues",
   "keywords": [
     "circuit",
+    "circuit-simulator",
+    "circuit-analysis",
     "electronics",
+    "analog",
     "spice",
     "netlist",
+    "ltspice",
+    "ngspice",
     "mna",
+    "modified-nodal-analysis",
     "transfer-function",
+    "symbolic",
+    "laplace",
     "bode",
     "impedance",
+    "transient",
+    "simulation",
+    "op-amp",
+    "filter",
     "schematic",
-    "svg"
+    "svg",
+    "typescript"
   ],
   "type": "module",
   "sideEffects": false,
