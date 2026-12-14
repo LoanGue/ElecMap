@@ -76,3 +76,23 @@ describe("op-amp with GBW and rails: exported subcircuit (#301)", () => {
     expect((v[22] as number) - (v[10] as number)).toBeCloseTo(3, 1);
   });
 });
+
+describe("op-amp IC: .cir and .asc exports (#198)", () => {
+  it("sets the pole node with a .ic inside the subcircuit", () => {
+    const cir = schmitt("VPOS=12 VNEG=-3 GBW=1Meg IC=12").toCir();
+    expect(cir).toMatch(/^\.subckt OPAMP_X1 inp inn out\n[^]*^\.ic V\(x\)=12\n\.ends$/m);
+    expect(cir).toMatch(/^E1 out 0 x 0 1$/m);
+  });
+
+  it("routes a rails-only op-amp through a node the .ic can hold", () => {
+    const cir = schmitt("VSAT=15 IC=-15").toCir();
+    expect(cir).toMatch(/^R1 y x 1$/m);
+    expect(cir).toMatch(/^E1 out 0 x 0 1$/m);
+    expect(cir).toMatch(/^\.ic V\(x\)=-15\n\.ends$/m);
+    expect(schmitt("VSAT=15").toCir()).not.toContain(".ic");
+  });
+
+  it("keeps the .ic in the .asc subcircuit", () => {
+    expect(schmitt("VSAT=15 IC=15").toAsc()).toContain("\\n.ic V(x)=15\\n.ends");
+  });
+});

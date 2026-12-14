@@ -15,6 +15,10 @@ type OpAmp = Extract<ComponentJSON, { type: "opamp" }>;
  * - GBW without rails: a transconductance into `R1 = A` and `C1`, one pole at GBW/A;
  * - rails without GBW: `B1 y = mid + half·tanh(A·vd / half)`;
  * - GBW and rails: the pole first, then the rails, without windup ({@link poleThenRails}).
+ *
+ * An output `ic` (rails only) becomes `.ic V(x)=ic` inside the subcircuit: `x` is
+ * the pole node, or with rails alone a node `R1 = 1 Ω` behind `y` that only the
+ * initial operating point sees. A `.ic` on the output would do nothing: `E1` drives it.
  */
 export function opampSubckt(sub: string, c: OpAmp, gain: number): string[] {
   const pole = c.gbw === undefined ? "" : `, gain-bandwidth ${f(c.gbw)} Hz: one pole at GBW/gain`;
@@ -36,7 +40,8 @@ export function opampSubckt(sub: string, c: OpAmp, gain: number): string[] {
       `.subckt ${sub} inp inn out`,
       `* gain ${f(gain)}, ${rails}`,
       `B1 y 0 V=${f(mid)}+${f(half)}*tanh(${f(gain / half)}*(V(inp)-V(inn)))`,
-      "E1 out 0 y 0 1",
+      ...(c.ic === undefined ? ["E1 out 0 y 0 1"] : ["R1 y x 1", "E1 out 0 x 0 1"]),
+      ...initial(c),
       ".ends",
     ];
   }
@@ -46,8 +51,14 @@ export function opampSubckt(sub: string, c: OpAmp, gain: number): string[] {
     `* gain ${f(gain)}${pole}, then the rails: ${rails}${slew}`,
     ...poleThenRails(c, gain),
     "E1 out 0 x 0 1",
+    ...initial(c),
     ".ends",
   ];
+}
+
+/** `.ic` line holding the internal node `x` at the output's initial value. */
+function initial(c: OpAmp): string[] {
+  return c.ic === undefined ? [] : [`.ic V(x)=${f(c.ic)}`];
 }
 
 /**
