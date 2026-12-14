@@ -192,6 +192,26 @@ describe("parseSpice warnings on silently dropped lines (#167)", () => {
     }
   });
 
+  it("warns when a first line with an unnumbered name is read as an element (#255)", () => {
+    const hint = "if it is a title, start it with .title or pass titleLine: true";
+    const low = parseSpice("Low pass filter 1kHz\nR1 a 0 1k");
+    expect(low.circuit.components.map((c) => c.id)).toEqual(["Low", "R1"]);
+    expect(low.warnings).toEqual([`Line 1: read as element "Low"; ${hint}`]);
+    expect(parseSpice("Voltage divider 10k 10k\nR1 a 0 1k").warnings).toEqual([
+      `Line 1: read as element "Voltage"; ${hint}`,
+    ]);
+    expect(parseSpice("R1 a 0 1k\nRload a 0 1k").warnings).toEqual([]);
+    expect(parseSpice("XU1 a b SUB\n.subckt SUB p q\nR1 p q 1k\n.ends").warnings).toEqual([]);
+    expect(parseSpice("Rload a 0 1k", { titleLine: false }).warnings).toEqual([]);
+  });
+
+  it("warns when a numbered three-word first line becomes the title (#255)", () => {
+    const r = parseSpice("R1 a 0\nR2 a 0 1k");
+    expect(r.circuit.title).toBe("R1 a 0");
+    expect(r.warnings).toHaveLength(1);
+    expect(r.warnings[0]).toMatch(/^Line 1: taken as the title; as an element it fails: /);
+  });
+
   it("warns about lines after .end", () => {
     const r = parseSpice("R1 a 0 1k\n.end\n* comment\n\nR2 a 0 1k\nR3 a 0 1k");
     expect(r.circuit.components.map((c) => c.id)).toEqual(["R1"]);

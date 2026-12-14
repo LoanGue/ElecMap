@@ -107,22 +107,33 @@ const SOURCE_GROUP = /\b(SIN|PULSE|PWL|EXP|STEP|AC)\s*\(/i;
 const NUMBERED_NAME = /^(X[A-Za-z]*\d|[A-Za-z]\d)/i;
 
 /**
- * True if a line reads as an attempted element rather than a title: it has at
- * least four words (name, two nodes, a value), its first word is an element
- * name (known letter, then letters, digits, `_` or `.`), and either that name
- * is numbered (`V1`, `XU1`), or the line holds a waveform (`SIN(`…), or a
- * `KEY=value` parameter after the second node. Titles such as "RC low-pass
- * filter", "LM741 inverting amplifier" or "Bridge 1 2 3" do not.
+ * True if a line reads as an attempted element rather than a title: its first
+ * word is an element name (known letter, then letters, digits, `_` or `.`), and
+ * either that name is numbered (`V1`, `XU1`) and followed by at least two
+ * nodes (`R1 a 0`, value missing), or the line has at least four words (name,
+ * two nodes, a value) and holds a waveform (`SIN(`…) or a `KEY=value` parameter
+ * after the second node. Titles such as "RC low-pass filter", "LM741 inverting
+ * amplifier" or "Bridge 1 2 3" do not.
  */
 export function startsLikeElement(text: string): boolean {
   const words = text.split(" ");
   const name = words[0] ?? "";
   const last = name.slice(name.lastIndexOf(".") + 1);
-  if (words.length < 4 || !/^[A-Za-z][\w.]*$/.test(name)) return false;
+  if (words.length < 3 || !/^[A-Za-z][\w.]*$/.test(name)) return false;
   if (!ELEMENT_LETTERS.has(last[0]?.toUpperCase() ?? "")) return false;
-  return (
-    NUMBERED_NAME.test(last) || SOURCE_GROUP.test(text) || /\w=/.test(words.slice(3).join(" "))
-  );
+  if (NUMBERED_NAME.test(last)) return true;
+  return words.length >= 4 && (SOURCE_GROUP.test(text) || /\w=/.test(words.slice(3).join(" ")));
+}
+
+/**
+ * Warning for a first line read as an element (titleLine "auto") whose name is
+ * not numbered: `Low pass filter 1kHz` parses as an inductor `Low`, which is
+ * more likely a title. Numbered names (`R1`, `XU1`) raise none.
+ */
+export function elementWarning(first: SourceLine): string | undefined {
+  const name = first.text.split(" ")[0] ?? "";
+  if (NUMBERED_NAME.test(name.slice(name.lastIndexOf(".") + 1))) return undefined;
+  return `Line ${first.line}: read as element "${name}"; if it is a title, start it with .title or pass titleLine: true`;
 }
 
 /**

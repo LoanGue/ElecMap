@@ -79,6 +79,7 @@ import {
   caseWarnings,
   checkElementTokens,
   checkWaveformArity,
+  elementWarning,
   titleWarning,
 } from "./spice-checks";
 import { ExpansionBudget } from "./spice-budget";
@@ -88,7 +89,9 @@ export interface SpiceParseOptions {
   /**
    * Whether the first line is a title, as in classic SPICE.
    * `"auto"` (default) treats it as a title only if it does not parse as an element line;
-   * a title that starts like an element (`V1 …`) adds a warning with the parse error.
+   * a title that starts like an element (`V1 …`) adds a warning with the parse error,
+   * and a first line read as an element whose name is not numbered (`Low pass filter 1kHz`)
+   * adds a warning too.
    */
   titleLine?: boolean | "auto";
   /** Ground node name (default `"0"`). `gnd` in any case (`GND`, `Gnd`…) is always
@@ -1066,6 +1069,9 @@ export function parseSpice(source: string, options: SpiceParseOptions = {}): Spi
   if (first && failure) {
     title = top.shift();
     const warning = titleWarning(first, failure.error);
+    if (warning) warnings.push(warning);
+  } else if (first && titleMode === "auto" && !first.text.startsWith(".")) {
+    const warning = elementWarning(first);
     if (warning) warnings.push(warning);
   }
   if (title) circuit.title = title.title;
