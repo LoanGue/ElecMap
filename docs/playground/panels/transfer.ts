@@ -6,7 +6,7 @@
  */
 import type { CircuitSymbol, ElecMap, OutputSpec, TransferOptions } from "../../../src";
 import { bodeControls, bodePlot, metrics } from "../bode";
-import { esc, message, option, partOption } from "../format";
+import { esc, guarded, message, option, partOption } from "../format";
 import { PORT, portNodes } from "../ports";
 import { sourceIds, VOLTAGE } from "../state";
 import type { Strings } from "../i18n";
@@ -104,8 +104,13 @@ export function sharedNote(c: ElecMap, symbols: readonly CircuitSymbol[], t: Str
   return `<p class="pg-note">${t.sharedName}: ${list}</p>`;
 }
 
-/** The whole Transfer tab for `c`. */
+/** The whole Transfer tab for `c`; an analysis error shows under the selects. */
 export function transferPanel(c: ElecMap, ctx: PanelContext): string {
+  return transferControls(c, ctx) + guarded(ctx.t.error, () => transferBody(c, ctx));
+}
+
+/** H(s), its notes and warnings, the metrics and the Bode plot. */
+function transferBody(c: ElecMap, ctx: PanelContext): string {
   const { state, t, figure } = ctx;
   const { spec, full, node } = transferSpec(state, ctx.port);
   const H = c.transferFunction(full);
@@ -127,7 +132,7 @@ export function transferPanel(c: ElecMap, ctx: PanelContext): string {
   const warnBox = warnings.length
     ? `<div class="pg-warn"><strong>${t.warnings}</strong><ul>${warnings.join("")}</ul></div>`
     : "";
-  return `${transferControls(c, ctx)}
+  return `
 <div class="pg-math" data-tex="${esc(latex)}"></div>${literalNote}${warnBox}
 ${metrics(H, t)}
 ${bodeControls(state, t, monteCarloControls(state, t))}

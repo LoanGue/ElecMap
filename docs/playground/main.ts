@@ -16,7 +16,8 @@ import { importNetlist } from "./netlist-import";
 import { createNetlistSync } from "./netlist-sync";
 import { sameJson, sharedDrawing, startSource } from "./start-source";
 import { EXAMPLES } from "./examples";
-import { esc, message, spice } from "./format";
+import { spiceAnalysis } from "./spice-analysis";
+import { errorBox, esc, spice } from "./format";
 import type { Tab } from "./examples";
 import { STRINGS } from "./i18n";
 import { figure as plotFigure, onPlotLeave, onPlotMove, plotRegistry } from "./plots";
@@ -55,9 +56,6 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string): T => {
   if (!el) throw new Error(`missing ${sel}`);
   return el;
 };
-
-const errorBox = (err: unknown): string =>
-  `<div class="pg-error"><strong>${t.error}</strong><pre>${esc(message(err))}</pre></div>`;
 
 // ------------------------------------------------------------------ KaTeX
 
@@ -230,7 +228,7 @@ function compile(): void {
   } catch (err) {
     circuit = undefined;
     port = undefined;
-    status.innerHTML = errorBox(err);
+    status.innerHTML = errorBox(err, t.error);
   }
   const lost = sync.problem();
   if (lost && "unfaithful" in lost) {
@@ -321,7 +319,7 @@ function renderPanel(): void {
       impedance: (c: ElecMap) => impedancePanel(c, panelContext()),
     }[state.tab](circuit);
   } catch (err) {
-    panel.innerHTML = errorBox(err);
+    panel.innerHTML = errorBox(err, t.error);
   }
   renderMath(panel);
   highlight();
@@ -447,18 +445,8 @@ function save(): void {
   }
 }
 
-/** SPICE analysis lines matching the open tab. */
-function spiceAnalysis(): string[] {
-  switch (state.tab) {
-    case "transfer":
-    case "impedance":
-      return [`.ac dec 50 ${state.fStart} ${state.fStop}`];
-    case "transient":
-      return [`.tran ${state.tStep} ${state.tStop}`];
-    default:
-      return [".op"];
-  }
-}
+/** The analysis lines of the downloads, for the open tab. */
+const analysis = (c: ElecMap): string[] => spiceAnalysis(c, state, ground, port);
 
 function download(kind: string): void {
   const c = circuit;
@@ -471,8 +459,8 @@ function download(kind: string): void {
     ],
     json: () => [`${JSON.stringify(c.toJSON(), null, 2)}\n`, "application/json", "json"],
     netlist: () => [c.toSpice(), "text/plain", "sp"],
-    cir: () => [c.toCir({ analysis: spiceAnalysis() }), "text/plain", "cir"],
-    asc: () => [c.toAsc({ analysis: spiceAnalysis() }), "text/plain", "asc"],
+    cir: () => [c.toCir({ analysis: analysis(c) }), "text/plain", "cir"],
+    asc: () => [c.toAsc({ analysis: analysis(c) }), "text/plain", "asc"],
   };
   const make = files[kind];
   if (!make) return;

@@ -253,4 +253,11 @@ describe("playground transient default stop time", () => {
   it("falls back to 10 ms without a transfer function", () => {
     expect(stop("R1 a 0 1k\nC1 a 0 1u\n", ["a"])).toBe(0.01);
   });
+
+  it("shows an analysis error under its inputs, so it can be fixed (#168)", () => {
+    const { html } = panel(RC, { traces: ["out"], tStop: "0" });
+    expect(input(html, "tStop", "value")).toBe("0");
+    expect(html).toContain('class="pg-error"');
+    expect(html).toContain("tStop");
+  });
 });

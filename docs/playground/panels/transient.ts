@@ -7,7 +7,7 @@
  */
 import type { ElecMap } from "../../../src";
 import type { Panel } from "../../site/plot";
-import { esc, option, parseNumber, partName, si, spice } from "../format";
+import { esc, guarded, option, parseNumber, partName, si, spice } from "../format";
 import type { State } from "../state";
 import { supplied } from "../supply";
 import type { PanelContext } from "./context";
@@ -66,9 +66,10 @@ export function transientControls(
  * The Transient tab of `c`. An empty stop time is filled with `defaultStop`
  * (written back to the state, so the input shows it); a step is floored at
  * tStop / 20000. Op-amps run on their supply (`supplied`), noted above the plot.
+ * An analysis error shows under the inputs.
  */
 export function transientPanel(c: ElecMap, ctx: PanelContext): string {
-  const { state, t, figure } = ctx;
+  const { state, t } = ctx;
   // The linear circuit's time constants; an oscillator has none and gets 10 ms.
   if (state.tStop === "") state.tStop = spice(defaultStop(c, state));
   const tStop = parseNumber(state.tStop) ?? 1e-3;
@@ -77,6 +78,17 @@ export function transientPanel(c: ElecMap, ctx: PanelContext): string {
   if (state.traces.length === 0 && state.currents.length === 0) {
     return `${controls}<p class="pg-note">${t.pickTrace}</p>`;
   }
+  return controls + guarded(t.error, () => transientPlot(c, ctx, tStop, step));
+}
+
+/** The plot of the checked traces from 0 to `tStop`, under the supply note. */
+function transientPlot(
+  c: ElecMap,
+  ctx: PanelContext,
+  tStop: number,
+  step: number | undefined,
+): string {
+  const { state, t, figure } = ctx;
   const sim = supplied(c);
   const note = sim === c ? "" : `<p class="pg-note">${t.supplyNote}</p>`;
   const result = sim.transient({
@@ -105,5 +117,5 @@ export function transientPanel(c: ElecMap, ctx: PanelContext): string {
     });
     units.push(["A", 4]);
   }
-  return `${controls}${note}${figure({ xLabel: t.time, xFormat: (v) => si(v, "s", 3), panels }, units)}`;
+  return `${note}${figure({ xLabel: t.time, xFormat: (v) => si(v, "s", 3), panels }, units)}`;
 }
