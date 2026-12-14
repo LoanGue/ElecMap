@@ -67,8 +67,20 @@ describe("displayNames", () => {
         part("C12", "capacitor", 0, "1u"),
       ],
     };
-    expect(displayNames(d)).toEqual({ R1: "R_f", R2: "R_f", C12: "C₁₂" });
+    expect(displayNames(d)).toEqual({ R1: "R_f (R1)", R2: "R_f (R2)", C12: "C₁₂" });
     expect(displayNames(emptyDrawing())).toEqual({});
+  });
+
+  it("appends the id to every display name that two parts share (#247)", () => {
+    const d: Drawing = {
+      ...emptyDrawing(),
+      parts: [
+        part("R1", "resistor", 0, "1k"),
+        { ...part("R2", "resistor", 0, "1k"), name: "R₁" },
+        { ...part("R3", "resistor", 0, "1k"), name: "R_load" },
+      ],
+    };
+    expect(displayNames(d)).toEqual({ R1: "R₁ (R1)", R2: "R₁ (R2)", R3: "R_load" });
   });
 });
 

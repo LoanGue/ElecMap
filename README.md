@@ -76,7 +76,7 @@ The [playground](https://loangue.github.io/ElecMap/playground/) opens on a canva
 - Typing in the pane rebuilds the drawing. A change of values only (`R1 in out 1k` to `R1 in out 2k2`) keeps the hand layout. Loading an example is a single undo step.
 - When the pane loses focus, it shows the netlist generated from the drawing, unless the typed text holds cards or comments the drawing does not keep (`.tran`, `.ic`, `.param`, `* note`, `; note`): then the text stays as typed.
 - A netlist the drawing cannot represent shows a note naming the parts, without blocking anything: the analyses run on the typed text, and the canvas stays greyed on its last drawing and ignores zoom and pan until the text can be drawn again.
-- The analysis panels use the display names of the drawing (`R₁`, `C₂`).
+- The analysis panels use the display names of the drawing (`R₁`, `C₂`). A name two parts share gets the SPICE id appended (`R_f (R1)`, `R_f (R2)`).
 - The **Share** link carries the netlist, the analysis settings and, once it differs from the automatic layout, the drawing itself. A shared drawing next to a text it cannot represent still shows the note.
 
 For instance, this text typed in the pane draws an RC filter, and its comment and `.tran` card keep the text as typed when the pane loses focus:
