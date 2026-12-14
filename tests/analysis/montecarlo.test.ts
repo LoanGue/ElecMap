@@ -18,6 +18,30 @@ describe("monteCarlo", () => {
     expect(Math.max(...cap)).toBeLessThanOrEqual(110e-9);
   });
 
+  it("redraws a value outside the domain of its field", () => {
+    const t = new ElecMap("V1 in 0 AC 1\nR1 in a 10\nL1 a 0 1m\nL2 b 0 1m\nK1 L1 L2 1\nR2 b 0 1g");
+    const mc = t.monteCarlo({ tolerances: { K1: 0.05 }, runs: 200 });
+    const k = mc.samples.map((s) => s.values.K1 as number);
+    expect(Math.max(...k)).toBeLessThanOrEqual(1);
+    expect(Math.min(...k)).toBeGreaterThanOrEqual(0.95);
+    expect(Math.min(...k)).toBeLessThan(0.96); // [0.95, 1] is covered
+    expect(mc.statistics((c) => c.voltage("b", { freq: 1000 }).abs()).values).not.toContain(NaN);
+    // 300 % gaussian on a resistor: every drawn value stays > 0.
+    const wide = rc().monteCarlo({ tolerances: { R1: 3 }, distribution: "gaussian", runs: 300 });
+    expect(Math.min(...wide.samples.map((s) => s.values.R1 as number))).toBeGreaterThan(0);
+    expect(() => wide.circuits()).not.toThrow();
+    // A tolerance with almost no valid draw: a clear error, not an endless loop.
+    const error = (() => {
+      try {
+        t.monteCarlo({ tolerances: { K1: 1e9 }, runs: 1 });
+      } catch (e) {
+        return e as ElecMapError;
+      }
+    })();
+    expect(error).toMatchObject({ code: "INVALID_ARGUMENT", details: { componentId: "K1" } });
+    expect(error?.message).toMatch(/almost no valid value/);
+  });
+
   it("is reproducible with a seed and leaves the circuit unchanged", () => {
     const c = rc();
     const a = c.monteCarlo({ tolerances: { R1: 0.05 }, runs: 10, seed: 7 });

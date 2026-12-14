@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ElecMap } from "../../src/ElecMap";
 import type { ElecMapError } from "../../src/core/errors";
+import { boundedDerivative } from "../../src/analysis/sensitivity";
 
 const divider = () => new ElecMap("V1 in 0 10\nR1 in out 1k\nR2 out 0 3k");
 const rc = () => new ElecMap("V1 in 0 DC 5 AC 1\nR1 in out 1k\nC1 out 0 100n");
@@ -53,6 +54,35 @@ describe("sensitivity", () => {
     expect(d.sensitivity("a", "D1").value).toBe(1e-14);
   });
 
+  it("takes a one-sided difference at a bound of the field", () => {
+    // Ideal transformer (k = 1): the central difference would step k above 1.
+    const t = new ElecMap("V1 in 0 AC 1\nR1 in a 10\nL1 a 0 1m\nL2 b 0 1m\nK1 L1 L2 1\nR2 b 0 1g");
+    const s = t.sensitivity("b", "K1", { at: { freq: 1000 } });
+    expect(s).toMatchObject({ field: "k", value: 1 });
+    // Same slope as a central difference just below the bound.
+    t.setValue("K1", 0.99);
+    const near = t.sensitivity("b", "K1", { at: { freq: 1000 } });
+    expect(s.derivative).toBeCloseTo(near.derivative, 1);
+    // Series resistance of 0 (lower bound, nonNegative): forward difference.
+    const d = new ElecMap("I1 0 a 1m\nD1 a 0 DMOD\n.model DMOD D(IS=1e-14 RS=0)");
+    expect(d.sensitivity("a", "D1", { field: "rs" }).derivative).toBeCloseTo(1e-3, 6);
+  });
+
+  it("varies the AC amplitude of a source at a frequency", () => {
+    const s = rc().sensitivity("out", "V1", { at: { freq: 1000 } });
+    expect(s).toMatchObject({ field: "ac", value: 1 });
+    expect(s.normalized).toBeCloseTo(1, 9);
+    const driven = rc().sensitivity("out", "V1", { at: { freq: 1000, input: "V1", amplitude: 2 } });
+    expect(driven).toMatchObject({ field: "ac", value: 2 });
+    expect(driven.normalized).toBeCloseTo(1, 9);
+    expect(rc().sensitivity("out", "V1", { at: { freq: 1000 }, field: "dc" }).derivative).toBe(0);
+    // A function output ignores `at`: V1 varies by its own AC spec.
+    const gain = (c: ElecMap) => c.voltage("out", { freq: 1000 }).abs();
+    const f = rc().sensitivity(gain, "V1", { at: { freq: 1000, input: "V1", amplitude: 2 } });
+    expect(f).toMatchObject({ field: "ac", value: 1 });
+    expect(f.normalized).toBeCloseTo(1, 9);
+  });
+
   it("does not modify the circuit", () => {
     const d = divider();
     d.sensitivity("out", "R1");
@@ -78,7 +108,31 @@ describe("sensitivity", () => {
   });
 });
 
+describe("boundedDerivative", () => {
+  const f = (p: number) => p ** 3;
+  it("takes a central difference inside the range and a one-sided one at a bound", () => {
+    expect(boundedDerivative(f, 1, 1, () => true)).toBeCloseTo(3, 9);
+    expect(boundedDerivative(f, 1, 1, (p) => p <= 1)).toBeCloseTo(3, 5);
+    expect(boundedDerivative(f, 1, 1, (p) => p >= 1)).toBeCloseTo(3, 5);
+  });
+
+  it("throws when no step stays in the range", () => {
+    expect(() => boundedDerivative(f, 1, 1, (p) => p === 1)).toThrow(/No valid step/);
+  });
+});
+
 describe("sensitivities", () => {
+  it("ranks the AC amplitudes of the sources at a frequency", () => {
+    const c = new ElecMap("V1 in 0 DC 5 AC 1\nR1 in out 1k\nC1 out 0 100n\nI1 0 out DC 1m");
+    const ranked = c.sensitivities("out", { at: { freq: 1000 } });
+    expect(ranked.map((s) => [s.id, s.field])).toEqual([
+      ["V1", "ac"],
+      ["R1", "value"],
+      ["C1", "value"],
+    ]); // I1 has no AC spec: skipped
+    expect(ranked[0]?.normalized).toBeCloseTo(1, 9);
+  });
+
   it("ranks every component by normalised sensitivity", () => {
     // Loaded divider: Rp = R2 ∥ R3 = 2k, S(R1) = -R1/(R1+Rp), S(R2) = -S(R1)·Rp/R2…
     const c = new ElecMap("V1 in 0 10\nR1 in out 1k\nR2 out 0 3k\nR3 out 0 6k");

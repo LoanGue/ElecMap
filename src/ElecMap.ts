@@ -23,9 +23,10 @@ import { layoutCircuit } from "./render/layout";
 import type { LayoutOptions } from "./render/layout";
 import type { SchematicLayout } from "./render/layout";
 import { renderSvg } from "./render/svg";
-import { MonteCarlo, drawDeviation, seededRandom } from "./montecarlo";
+import { MonteCarlo, drawDeviation, drawValid, seededRandom } from "./montecarlo";
+import { boundedDerivative, drivenAmplitude } from "./analysis/sensitivity";
+import { fieldOf, fieldValue, inFieldDomain, setField, sweptField } from "./analysis/fields";
 import type { MonteCarloOptions, MonteCarloSample } from "./montecarlo";
-import { defaultField, fieldOf, fieldValue } from "./analysis/fields";
 import { symbolicImpedance, symbolicTransferFunction } from "./symbolic/transfer";
 import type { SymbolicTransferFunction, SymbolicTransferOptions } from "./symbolic/transfer";
 import type { SymbolicOptions } from "./symbolic/system";
@@ -61,7 +62,10 @@ export interface SensitivityOptions {
    * output is the amplitude (modulus) of the phasor. Ignored for a function output.
    */
   at?: AnalysisPoint;
-  /** Component field to vary (default: the field of {@link ElecMap.setValue}). */
+  /**
+   * Component field to vary (default: the field of {@link ElecMap.setValue}; at
+   * `{ freq }`, the AC amplitude `"ac"` of an independent source).
+   */
   field?: string;
 }
 
@@ -728,9 +732,11 @@ export class ElecMap {
    *
    * The output is a node voltage, a voltage between two nodes, a current
    * (`{ current: id }`) or a function of the circuit; at `{ freq }` it is the
-   * amplitude of the phasor. The derivative is computed by central differences
-   * with Richardson extrapolation (4 analyses, relative step 10⁻³), so it also
-   * works on non-linear circuits.
+   * amplitude of the phasor, and a source varies by its AC amplitude (`field: "ac"`,
+   * or the `amplitude` of `at` when it is the `input`). The derivative is computed
+   * by central differences with Richardson extrapolation (4 analyses, relative
+   * step 10⁻³), so it also works on non-linear circuits. At a bound of the field
+   * (k = 1 of a coupling, a series resistance of 0) the difference is one-sided.
    *
    * @example
    * ```ts
@@ -754,8 +760,21 @@ export class ElecMap {
     id: string,
     options: SensitivityOptions = {},
   ): Sensitivity {
-    const [comp, field] = fieldOf(this.compiled.toJSON(), id, options.field);
-    const value = fieldValue(comp, field);
+    const point = options.at ?? "dc";
+    const doc = this.compiled.toJSON();
+    const [comp, field] = fieldOf(
+      doc,
+      id,
+      options.field ??
+        sweptField(
+          doc.components.find((c) => c.id === id),
+          point,
+        ),
+    );
+    // A function output ignores `at`: its source then varies by its own AC spec.
+    const driven =
+      field === "ac" && typeof output !== "function" ? drivenAmplitude(point, id) : undefined;
+    const value = driven ? driven.value : fieldValue(comp, field);
     if (value === undefined) {
       throw new ElecMapError(
         "INVALID_ARGUMENT",
@@ -763,13 +782,12 @@ export class ElecMap {
         { componentId: id, field },
       );
     }
-    const measure = measureOf(output, options.at ?? "dc");
+    const measure = measureOf(output, point);
     const y = measure(this);
-    const at = (p: number) =>
-      measure(new ElecMap(this.docWith(id, field, p), this.clonedOptions()));
-    const h = value === 0 ? 1e-3 : Math.abs(value) * 1e-3;
-    const d = (step: number) => (at(value + step) - at(value - step)) / (2 * step);
-    const derivative = (4 * d(h / 2) - d(h)) / 3;
+    const at = driven
+      ? (p: number) => measureOf(output, driven.at(p))(this)
+      : (p: number) => measure(new ElecMap(this.docWith(id, field, p), this.clonedOptions()));
+    const derivative = boundedDerivative(at, value, y, (p) => inFieldDomain(comp, field, p));
     return {
       id,
       field,
@@ -796,7 +814,9 @@ export class ElecMap {
     const result: Sensitivity[] = [];
     for (const comp of this.compiled.toJSON().components) {
       if (comp.type === "opamp" && comp.gain === undefined) continue;
-      if (fieldValue(comp, defaultField(comp)) === undefined) continue;
+      const field = sweptField(comp, options.at ?? "dc");
+      const driven = field === "ac" && drivenAmplitude(options.at ?? "dc", comp.id);
+      if (!driven && fieldValue(comp, field) === undefined) continue;
       result.push(this.sensitivity(output, comp.id, options));
     }
     const key = (s: Sensitivity) => (Number.isNaN(s.normalized) ? -1 : Math.abs(s.normalized));
@@ -856,23 +876,21 @@ export class ElecMap {
         );
       }
       const distribution = s.distribution ?? options.distribution ?? "uniform";
-      return { key, id, name, value, tolerance: s.tolerance, distribution };
+      const valid = (v: number) => inFieldDomain(comp, name, v);
+      return { key, id, name, value, tolerance: s.tolerance, distribution, valid };
     });
     const random = seededRandom(options.seed ?? 1);
     const samples: MonteCarloSample[] = Array.from({ length: runs }, (_, run) => ({
       run,
       values: Object.fromEntries(
-        fields.map((f) => [
-          f.key,
-          f.value * (1 + f.tolerance * drawDeviation(random, f.distribution)),
-        ]),
+        fields.map((f) => [f.key, drawValid(f, () => drawDeviation(random, f.distribution))]),
       ),
     }));
     return new MonteCarlo(this, samples, (sample) => {
       const copy = this.compiled.toJSON();
       for (const f of fields) {
         const [comp] = fieldOf(copy, f.id, f.name);
-        (comp as unknown as Record<string, unknown>)[f.name] = sample.values[f.key];
+        setField(comp, f.name, sample.values[f.key] as number);
       }
       return new ElecMap(copy, this.clonedOptions());
     });
@@ -882,7 +900,7 @@ export class ElecMap {
   private docWith(id: string, field: string | undefined, value: number): CircuitJSON {
     const doc = this.compiled.toJSON();
     const [comp, key] = fieldOf(doc, id, field);
-    (comp as unknown as Record<string, unknown>)[key] = value;
+    setField(comp, key, value);
     return doc;
   }
 
