@@ -18,12 +18,22 @@ export interface SyncHost {
   show(drawing: Drawing, fresh: boolean): void;
 }
 
-/** Directive cards of a text (`.end` aside), whitespace and case normalised. */
+/**
+ * What a line holds that the drawing may drop: a directive card (`.end`
+ * aside), a `*` comment line, or the `;` or ` $` comment ending an element.
+ */
+function keepable(line: string): string | undefined {
+  if (line.startsWith(".")) return line === ".end" ? undefined : line;
+  if (line.startsWith("*")) return line;
+  return /;.*$|(?:^|\s)\$.*$/.exec(line)?.[0].trim();
+}
+
+/** Directive cards and comments of a text, whitespace and case normalised. */
 const cards = (text: string): string[] =>
   text
     .split(/\r?\n/)
-    .map((l) => l.trim().replace(/\s+/g, " ").toLowerCase())
-    .filter((l) => l.startsWith(".") && l !== ".end");
+    .map((l) => keepable(l.trim().replace(/\s+/g, " ").toLowerCase()))
+    .filter((l): l is string => l !== undefined);
 
 export function createNetlistSync(host: SyncHost) {
   /** Text the drawing on the canvas comes from (the import's `previousText`). */
@@ -62,8 +72,9 @@ export function createNetlistSync(host: SyncHost) {
     },
     /**
      * What the netlist field shows once it loses focus: the drawing's netlist
-     * (`generated`), unless the typed text did not import or carries cards the
-     * drawing drops (`.tran`, `.ic`, `.param`): then the typed text stays.
+     * (`generated`), unless the typed text did not import or carries cards or
+     * comments the drawing drops (`.tran`, `.ic`, `.param`, `* note`,
+     * `; note`): then the typed text stays.
      */
     settled(typed: string, generated: string): string {
       if (last && !last.ok) return typed;

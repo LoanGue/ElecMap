@@ -90,4 +90,27 @@ describe("netlist sync @integration", () => {
     sync.importText(BULK);
     expect(sync.settled(BULK, netlist)).toBe(BULK);
   });
+
+  it("keeps typed comments: whole lines and ; or $ tails (#246)", () => {
+    const { page, sync } = setup();
+    sync.importText(RC, true);
+    const netlist = generated(page.drawing);
+    for (const typed of [
+      `* low-pass\n${RC}`,
+      `; low-pass\n${RC}`,
+      RC.replace("1k", "1k ; load"),
+      RC.replace("1k", "1k $ load"),
+    ]) {
+      sync.importText(typed);
+      expect(sync.settled(typed, netlist)).toBe(typed);
+    }
+  });
+
+  it("still settles when the only comment is the drawing's own header", () => {
+    const { page, sync } = setup();
+    sync.importText(RC, true);
+    const netlist = generated(page.drawing);
+    sync.importText(netlist);
+    expect(sync.settled(netlist.replace("ElecMap", "elecmap  "), netlist)).toBe(netlist);
+  });
 });
