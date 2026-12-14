@@ -24,9 +24,18 @@ export function subscript(id: string): string {
 /** Name shown on the drawing: the one the user chose, else the id with a subscript. */
 export const displayName = (part: Part): string => part.name ?? subscript(part.id);
 
-/** Display name of every part, by SPICE id, for the analysis panels. */
+/**
+ * Display name of every part, by SPICE id, for the analysis panels. A name
+ * two parts share gets the id appended (`R_f (R1)`, `R_f (R2)`), so legends
+ * and selects tell them apart.
+ */
 export function displayNames(drawing: Drawing): Record<string, string> {
-  return Object.fromEntries(drawing.parts.map((p) => [p.id, displayName(p)]));
+  const names = drawing.parts.map((p) => [p.id, displayName(p)] as const);
+  const count = new Map<string, number>();
+  for (const [, name] of names) count.set(name, (count.get(name) ?? 0) + 1);
+  return Object.fromEntries(
+    names.map(([id, name]) => [id, (count.get(name) ?? 0) > 1 ? `${name} (${id})` : name]),
+  );
 }
 
 /**
