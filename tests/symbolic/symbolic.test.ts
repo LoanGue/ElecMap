@@ -165,6 +165,32 @@ describe("symbolic transfer functions", () => {
     expect(a.sub(b).abs()).toBeLessThan(1e-9 * b.abs());
   });
 
+  it("substitutes the gain and the GBW of an op-amp apart", () => {
+    const amp = new ElecMap(
+      "V1 in 0 AC 1\nR1 in n 1k\nRf n out 10k\nX1 0 n out OPAMP GAIN=1e5 GBW=1e6",
+    );
+    const H = amp.symbolicTransferFunction("out");
+    const fc = (values: Record<string, number>) => H.substitute(values).cutoffFrequency() as number;
+    // Single pole: fc = GBW·(1/(1 + Rf/R1) + 1/A).
+    const bw = (gbw: number, a: number) => gbw * (1 / 11 + 1 / a);
+    expect(fc({})).toBeCloseTo(bw(1e6, 1e5), -1);
+    expect(fc({ X1: 2e5 })).toBeCloseTo(bw(1e6, 2e5), -1); // GBW kept
+    expect(fc({ "X1.gbw": 2e6 })).toBeCloseTo(bw(2e6, 1e5), -1);
+    expect(fc({ X1: 2e5, "X1.gbw": 2e6 })).toBeCloseTo(bw(2e6, 2e5), -1);
+    expect(() => H.substitute({ "R1.gbw": 1 })).toThrow(/not a symbol/);
+  });
+
+  it("explains that a voltage input is not supported", () => {
+    const c = new ElecMap(RC);
+    const input = { voltage: "in" } as unknown as string;
+    expect(() => c.symbolicTransferFunction({ output: "out", input })).toThrow(
+      expect.objectContaining({
+        code: "UNSUPPORTED",
+        message: expect.stringMatching(/voltage input/),
+      }),
+    );
+  });
+
   it("rejects unknown symbols", () => {
     expect(() =>
       new ElecMap(RC).symbolicTransferFunction({ output: "out", symbols: ["X9"] }),
