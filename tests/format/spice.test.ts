@@ -268,6 +268,30 @@ describe("parseSpice rejects ignored tokens (#167)", () => {
     expect(parse("C1 a 0 1u IC=1\nL1 a 0 1m IC=2").components).toHaveLength(2);
   });
 
+  it("rejects extra tokens and parameters on E, G, F, H, K and S lines (#254)", () => {
+    expect(error("E1 o 0 a b 10 junk").message).toBe('Line 1: E1: unexpected "junk"');
+    expect(error("G1 o 0 a b 1m 2").message).toBe('Line 1: G1: unexpected "2"');
+    expect(error("F1 o 0 V1 2 extra").message).toBe('Line 1: F1: unexpected "extra"');
+    expect(error("H1 o 0 V1 1k x").message).toBe('Line 1: H1: unexpected "x"');
+    expect(error("K1 L1 L2 0.9 junk").message).toBe('Line 1: K1: unexpected "junk"');
+    expect(error("S1 a b ON junk").message).toBe('Line 1: S1: unexpected "junk"');
+    expect(error("E1 o 0 a b 10 M=2").message).toBe(
+      'Line 1: E1: unknown VCVS parameter "M" (accepted: none)',
+    );
+    expect(error("S1 a b ON RON=1 RFF=1meg").message).toBe(
+      'Line 1: S1: unknown switch parameter "RFF" (accepted: RON, ROFF)',
+    );
+    expect(parse("S1 a b OFF RON=1 ROFF=1meg").components).toHaveLength(1);
+  });
+
+  it("rejects a repeated DC or AC on a source (#254)", () => {
+    expect(error("V1 a 0 DC 1 DC 2").message).toBe("Line 1: V1: more than one DC value");
+    expect(error("V1 a 0 1 DC 2").message).toBe("Line 1: V1: more than one DC value");
+    expect(error("I1 a 0 AC 1 AC 2").message).toBe("Line 1: I1: more than one AC value");
+    expect(error("V1 a 0 AC(1 0) AC 2").message).toBe("Line 1: V1: more than one AC value");
+    expect(parse("V1 a 0 DC 1 AC 1 0").components).toHaveLength(1);
+  });
+
   it("ignores LTspice parasitics on R, C and L lines with a warning", () => {
     const r = parseSpice(
       "R1 a 0 1k tc1=0.001 TC2=0\nC1 a 0 1u Rser=0.1 rpar=1meg Cpar=1p Lser=1n\nL1 a 0 1m RSER=1 Rpar=1k Cpar=1p",

@@ -264,10 +264,14 @@ function parseSource(
   const [n1, n2, ...rest] = tokens;
   if (n1?.kind !== "word" || n2?.kind !== "word") fail(`${id}: expected two nodes`, line);
   const comp: VoltageSourceJSON | CurrentSourceJSON = { id, type, nodes: [n1.value, n2.value] };
+  const once = (what: "DC" | "AC", set: unknown) => {
+    if (set !== undefined) fail(`${id}: more than one ${what} value`, line);
+  };
   for (let k = 0; k < rest.length; k++) {
     const t = rest[k] as Token;
     if (t.kind === "group") {
       if (t.name === "AC") {
+        once("AC", comp.ac);
         comp.ac = acSpec(t.args, line);
       } else {
         const prev = rest.slice(0, k).find((x) => x.kind === "group" && x.name !== "AC");
@@ -281,9 +285,11 @@ function parseSource(
     const next = rest[k + 1];
     const nextWord = next?.kind === "word" ? next.value : undefined;
     if (kw === "DC") {
+      once("DC", comp.dc);
       comp.dc = num(nextWord, `${id} DC value`, line);
       k++;
     } else if (kw === "AC") {
+      once("AC", comp.ac);
       const args: string[] = [];
       while (k + 1 < rest.length) {
         const a = rest[k + 1] as Token;
@@ -690,6 +696,8 @@ function parseElement(
       keys: UNMODELLED_PARAMS[kind],
       warnings,
     });
+  const strict = (kind: string, count: number, accepted: readonly string[] = []) =>
+    checkElementTokens({ id, kind, line }, p, count, params, accepted);
   const icParam = () => {
     const ic = params.get("IC");
     return ic === undefined ? {} : { ic: num(ic, `${id} IC`, line) };
@@ -723,6 +731,7 @@ function parseElement(
     case "E":
     case "G":
       need(5, "4 nodes and a gain");
+      strict(letter === "E" ? "VCVS" : "VCCS", 5);
       return {
         id,
         type: letter === "E" ? "vcvs" : "vccs",
@@ -733,6 +742,7 @@ function parseElement(
     case "F":
     case "H":
       need(4, "2 nodes, a controlling source and a gain");
+      strict(letter === "F" ? "CCCS" : "CCVS", 4);
       return {
         id,
         type: letter === "F" ? "cccs" : "ccvs",
@@ -742,6 +752,7 @@ function parseElement(
       };
     case "K":
       need(3, "2 inductors and a coupling factor");
+      strict("coupling", 3);
       return {
         id,
         type: "coupling",
@@ -750,6 +761,7 @@ function parseElement(
       };
     case "S": {
       need(3, "2 nodes and ON/OFF");
+      strict("switch", 3, ["RON", "ROFF"]);
       const state = (p[2] as string).toUpperCase();
       if (state !== "ON" && state !== "OFF") fail(`${id}: switch state must be ON or OFF`, line);
       const comp: ComponentJSON = { id, type: "switch", nodes: two(), closed: state === "ON" };
