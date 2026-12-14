@@ -86,7 +86,15 @@ Un nombre seul après les nœuds d'une source est sa valeur continue (`V1 a 0 5`
   // ['Line 1: read as element "Low"; if it is a title, start it with .title or pass titleLine: true']
   ```
 
-- Rien n'est ignoré en silence sur une ligne d'élément : un mot en trop (`R1 a 0 1k junk`), un paramètre que l'élément ne prend pas (`M=` sur une résistance, un `GWB=` mal orthographié sur un ampli-op), une forme d'onde avec trop d'arguments ou une seconde forme d'onde sur une même source lève une `PARSE_ERROR` qui le nomme. Les paramètres LTspice qu'ElecMap ne modélise pas sont ignorés avec un avertissement (`R1: parameter Rser ignored (not modelled)`), pour que les netlists LTspice restent importables : `TC`, `TC1`, `TC2` sur les résistances, `Rser`, `Rpar`, `Cpar`, `Lser` sur les condensateurs, `Rser`, `Rpar`, `Cpar` sur les inductances.
+- Rien n'est ignoré en silence sur une ligne d'élément : un mot en trop (`R1 a 0 1k junk`, `E1 o 0 a b 10 junk`, sur tout élément), un paramètre que l'élément ne prend pas (`M=` sur une résistance, un `GWB=` mal orthographié sur un ampli-op, autre chose que `RON`/`ROFF` sur un interrupteur), une forme d'onde avec trop d'arguments, une seconde forme d'onde, ou une seconde valeur `DC` ou `AC` sur une même source lève une `PARSE_ERROR` qui le nomme. Les paramètres LTspice qu'ElecMap ne modélise pas sont ignorés avec un avertissement (`R1: parameter Rser ignored (not modelled)`), pour que les netlists LTspice restent importables : `TC`, `TC1`, `TC2` sur les résistances, `Rser`, `Rpar`, `Cpar`, `Lser` sur les condensateurs, `Rser`, `Rpar`, `Cpar` sur les inductances.
+
+  ```ts
+  import { parseSpice } from "elecmap";
+
+  parseSpice("V1 in 0 1\nE1 out 0 in 0 10 junk"); // lève PARSE_ERROR : Line 2: E1: unexpected "junk"
+  parseSpice("R1 in 0 1k\nV1 in 0 DC 1 DC 2"); // lève PARSE_ERROR : Line 2: V1: more than one DC value
+  ```
+
 - `.end` arrête l'analyse : les lignes qui le suivent sont ignorées, avec un avertissement dans `circuit.parserWarnings`. Les autres directives (`.ac`, `.tran`, `.op`…) sont ignorées et signalées dans `circuit.parserWarnings`.
 - Le nœud de masse est `0` ; `gnd` quelle que soit sa casse (`gnd`, `GND`, `Gnd`…) en est un alias, dans les netlists SPICE comme dans les documents JSON. Utilisez `compile(src, { ground: "ref" })` pour choisir un autre nom.
 - **Casse :** les lettres d'éléments, les mots-clés et les noms de `.model` et de `.param` ignorent la casse. Les noms de nœuds et d'éléments la respectent, masse exceptée : `A` et `a` sont deux nœuds, `R1` et `r1` deux composants. Comme la plupart des simulateurs SPICE ignorent la casse, deux noms qui ne diffèrent que par elle lèvent un avertissement dans `circuit.parserWarnings` : `nodes "A" and "a" differ only by case; names are case-sensitive`.

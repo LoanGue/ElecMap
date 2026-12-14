@@ -86,7 +86,15 @@ A bare number after the nodes of a source is its DC value (`V1 a 0 5`). Phases a
   // ['Line 1: read as element "Low"; if it is a title, start it with .title or pass titleLine: true']
   ```
 
-- Nothing on an element line is silently dropped: an extra word (`R1 a 0 1k junk`), a parameter the element does not take (`M=` on a resistor, a misspelt `GWB=` on an op-amp), a waveform with too many arguments or a second waveform on one source raises a `PARSE_ERROR` that names it. The LTspice parameters ElecMap does not model are ignored with a warning instead (`R1: parameter Rser ignored (not modelled)`), so LTspice netlists still import: `TC`, `TC1`, `TC2` on resistors, `Rser`, `Rpar`, `Cpar`, `Lser` on capacitors, `Rser`, `Rpar`, `Cpar` on inductors.
+- Nothing on an element line is silently dropped: an extra word (`R1 a 0 1k junk`, `E1 o 0 a b 10 junk`, on every element), a parameter the element does not take (`M=` on a resistor, a misspelt `GWB=` on an op-amp, anything but `RON`/`ROFF` on a switch), a waveform with too many arguments, a second waveform, or a second `DC` or `AC` value on one source raises a `PARSE_ERROR` that names it. The LTspice parameters ElecMap does not model are ignored with a warning instead (`R1: parameter Rser ignored (not modelled)`), so LTspice netlists still import: `TC`, `TC1`, `TC2` on resistors, `Rser`, `Rpar`, `Cpar`, `Lser` on capacitors, `Rser`, `Rpar`, `Cpar` on inductors.
+
+  ```ts
+  import { parseSpice } from "elecmap";
+
+  parseSpice("V1 in 0 1\nE1 out 0 in 0 10 junk"); // throws PARSE_ERROR: Line 2: E1: unexpected "junk"
+  parseSpice("R1 in 0 1k\nV1 in 0 DC 1 DC 2"); // throws PARSE_ERROR: Line 2: V1: more than one DC value
+  ```
+
 - `.end` stops parsing: the lines after it are ignored, with one warning in `circuit.parserWarnings`. Other directives (`.ac`, `.tran`, `.op`…) are ignored and reported in `circuit.parserWarnings`.
 - The ground node is `0`; `gnd` in any case (`gnd`, `GND`, `Gnd`…) is an alias, in SPICE netlists and JSON documents alike. Use `compile(src, { ground: "ref" })` to pick another name.
 - **Case:** element letters, keywords, `.model` and `.param` names are case-insensitive. Node names and element names are case-sensitive, ground aside: `A` and `a` are two nodes, `R1` and `r1` two parts. Since most SPICE simulators fold case, two names that differ only by case raise a warning in `circuit.parserWarnings`: `nodes "A" and "a" differ only by case; names are case-sensitive`.
