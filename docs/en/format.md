@@ -234,7 +234,29 @@ amp.toCir({ analysis: [".ac dec 50 10 10meg", ".tran 3m"] });
 What `toCir` translates:
 
 - **Names:** an element starts with the letter of what it becomes (`X1` above is an `E` source, `EX1`), flattened subcircuit names lose their dots (`X1.R1` → `RX1_R1`), nodes keep letters, digits and `_`, and the ground is `0` (`gnd` included). Names stay unique, case aside.
-- **Op-amps:** ideal → a voltage-controlled source of gain 10⁶; with `GBW` → a subcircuit with one pole (`OPAMP_X1`), same response as in ElecMap; with rails only → a subcircuit whose gain stage is `B1 y 0 V=mid+half*tanh(…)`; with `GBW` and rails → the engine's model in behavioural sources: the pole first, then the rails, without windup, and `SR` as a clamp of the drive into the pole capacitor. Read back in ElecMap, that subcircuit gives the same transient as the op-amp itself.
+- **Op-amps:** ideal → a voltage-controlled source of gain 10⁶; with `GBW` → a subcircuit with one pole (`OPAMP_X1`), same response as in ElecMap; with rails only → a subcircuit whose gain stage is `B1 y 0 V=mid+half*tanh(…)`; with `GBW` and rails → the engine's model in behavioural sources: the pole first, then the rails, without windup, and `SR` as a clamp of the drive into the pole capacitor. Read back in ElecMap, that subcircuit gives the same transient as the op-amp itself. An output `IC=v` becomes `.ic V(x)=v` inside the subcircuit, on its internal node `x` (the pole node; with rails alone, a node behind a 1 Ω resistor that only the initial operating point holds): a `.ic` on the output node itself would do nothing, since the subcircuit's `E1` drives it. ElecMap reads that `.ic` back with a warning and ignores it.
+
+  ```ts
+  const astable = new ElecMap(`.title Astable
+  X1 p m out OPAMP VSAT=15 IC=15
+  R1 out m 10k
+  C1 m 0 100n
+  R2 out p 10k
+  R3 p 0 10k`);
+
+  astable.toCir({ analysis: ".tran 5m" });
+  // …
+  // .subckt OPAMP_X1 inp inn out
+  // * gain 1meg, output between -15 V and 15 V
+  // B1 y 0 V=0+15*tanh(66.6666666667k*(V(inp)-V(inn)))
+  // R1 y x 1
+  // E1 out 0 x 0 1
+  // .ic V(x)=15
+  // .ends
+  // .tran 5m
+  // .end
+  ```
+
 - **Switches:** closed → a 0 V source (or a resistor `RON`), open → a resistor `ROFF`, or nothing when `ROFF` is infinite.
 - **Sources:** `STEP` → `PWL` with a 1 ns rise; the waveform comes before `AC` (the order LTspice writes).
 - **Devices:** inline parameters → one `.model` card per distinct set (`DMOD`, `NPNMOD`…); named models keep their name, `W`/`L` stay on the MOSFET line.

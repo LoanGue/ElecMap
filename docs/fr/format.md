@@ -234,7 +234,29 @@ amp.toCir({ analysis: [".ac dec 50 10 10meg", ".tran 3m"] });
 Ce que `toCir` traduit :
 
 - **Noms :** un élément commence par la lettre de ce qu'il devient (`X1` ci-dessus est une source `E`, `EX1`), les noms issus des sous-circuits perdent leurs points (`X1.R1` → `RX1_R1`), les nœuds gardent lettres, chiffres et `_`, et la masse est `0` (`gnd` compris). Les noms restent uniques, sans tenir compte de la casse.
-- **AOP :** idéal → source commandée en tension de gain 10⁶ ; avec `GBW` → sous-circuit à un pôle (`OPAMP_X1`), même réponse que dans ElecMap ; avec rails seuls → sous-circuit dont l'étage de gain est `B1 y 0 V=mid+half*tanh(…)` ; avec `GBW` et rails → le modèle du moteur en sources comportementales : le pôle d'abord, puis les rails, sans emballement (windup), et `SR` comme limite de la commande du condensateur du pôle. Relu dans ElecMap, ce sous-circuit donne le même transitoire que l'AOP lui-même.
+- **AOP :** idéal → source commandée en tension de gain 10⁶ ; avec `GBW` → sous-circuit à un pôle (`OPAMP_X1`), même réponse que dans ElecMap ; avec rails seuls → sous-circuit dont l'étage de gain est `B1 y 0 V=mid+half*tanh(…)` ; avec `GBW` et rails → le modèle du moteur en sources comportementales : le pôle d'abord, puis les rails, sans emballement (windup), et `SR` comme limite de la commande du condensateur du pôle. Relu dans ElecMap, ce sous-circuit donne le même transitoire que l'AOP lui-même. Une condition initiale de sortie `IC=v` devient `.ic V(x)=v` dans le sous-circuit, sur son nœud interne `x` (le nœud du pôle ; avec les rails seuls, un nœud derrière une résistance de 1 Ω que seul le point de fonctionnement initial maintient) : un `.ic` sur le nœud de sortie lui-même n'aurait aucun effet, puisque le `E1` du sous-circuit le pilote. Relu dans ElecMap, ce `.ic` est ignoré avec un avertissement.
+
+  ```ts
+  const astable = new ElecMap(`.title Astable
+  X1 p m out OPAMP VSAT=15 IC=15
+  R1 out m 10k
+  C1 m 0 100n
+  R2 out p 10k
+  R3 p 0 10k`);
+
+  astable.toCir({ analysis: ".tran 5m" });
+  // …
+  // .subckt OPAMP_X1 inp inn out
+  // * gain 1meg, output between -15 V and 15 V
+  // B1 y 0 V=0+15*tanh(66.6666666667k*(V(inp)-V(inn)))
+  // R1 y x 1
+  // E1 out 0 x 0 1
+  // .ic V(x)=15
+  // .ends
+  // .tran 5m
+  // .end
+  ```
+
 - **Interrupteurs :** fermé → source de 0 V (ou résistance `RON`), ouvert → résistance `ROFF`, ou rien si `ROFF` est infini.
 - **Sources :** `STEP` → `PWL` avec une montée de 1 ns ; la forme d'onde précède `AC` (l'ordre qu'écrit LTspice).
 - **Composants :** paramètres en ligne → une carte `.model` par jeu distinct (`DMOD`, `NPNMOD`…) ; les modèles nommés gardent leur nom, `W`/`L` restent sur la ligne du MOSFET.
