@@ -7,7 +7,7 @@
  */
 import type { ElecMap } from "../../../src";
 import { bodeControls, frequencyRange, phaseTicks } from "../bode";
-import { attempt, esc, option, si, texName } from "../format";
+import { attempt, esc, guarded, option, si, texName } from "../format";
 import type { PanelContext } from "./context";
 
 /**
@@ -27,10 +27,17 @@ export function impedanceControls(c: ElecMap, { state, t, ground }: PanelContext
 </div>`;
 }
 
-/** The Impedance tab of `c`, between `state.zA` and `state.zB` (the ground when it is `ground`). */
+/**
+ * The Impedance tab of `c`, between `state.zA` and `state.zB` (the ground when
+ * it is `ground`); an analysis error shows under the selects.
+ */
 export function impedancePanel(c: ElecMap, ctx: PanelContext): string {
+  return impedanceControls(c, ctx) + guarded(ctx.t.error, () => impedanceBody(c, ctx));
+}
+
+/** Z(s), its metrics and its Bode plot. */
+function impedanceBody(c: ElecMap, ctx: PanelContext): string {
   const { state, t, ground, figure } = ctx;
-  const controls = impedanceControls(c, ctx);
   const b = state.zB === ground ? undefined : state.zB;
   const Z = c.impedance(state.zA, b);
   const items: [string, string][] = [
@@ -47,7 +54,7 @@ export function impedancePanel(c: ElecMap, ctx: PanelContext): string {
   const [fStart, fStop] = frequencyRange(Z, state);
   const bode = Z.bode({ fStart, fStop, points: 400 });
   const label = `Z_{${texName(state.zA)}${b ? `,${texName(b)}` : ""}}(s)`;
-  return `${controls}
+  return `
 <div class="pg-math" data-tex="${esc(`${label} = ${Z.toLatex()}`)}"></div>
 <dl class="pg-metrics">${items.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
 ${bodeControls(state, t)}

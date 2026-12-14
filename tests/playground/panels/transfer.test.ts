@@ -184,4 +184,10 @@ describe("playground transfer panel", () => {
     const plain = transferControls(new ElecMap(RC), ctx({ outKind: "current", outCurrent: "R1" }));
     expect(plain).toContain('<option value="R1" selected>R1</option>');
   });
+
+  it("keeps its selects above an analysis error (#168)", () => {
+    const { html } = panel({ output: "nowhere" });
+    expect(html).toContain('<select data-bind="output"');
+    expect(html).toContain('class="pg-error"');
+  });
 });

@@ -167,4 +167,10 @@ describe("playground impedance panel", () => {
     ]);
     expect(html).toContain("pas purement résistif");
   });
+
+  it("keeps its selects above an analysis error (#168)", () => {
+    const { html } = panel(SERIES_R, { zA: "nowhere", zB: "0" });
+    expect(html).toContain('data-bind="zA"');
+    expect(html).toContain('class="pg-error"');
+  });
 });

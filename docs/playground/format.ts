@@ -74,6 +74,22 @@ export function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/** The box of an error: `title` above its message. */
+export const errorBox = (err: unknown, title: string): string =>
+  `<div class="pg-error"><strong>${title}</strong><pre>${esc(message(err))}</pre></div>`;
+
+/**
+ * `body()`, or the box of the error it throws: a panel builds its inputs
+ * first and guards the rest, so a bad input stays in sight to be fixed.
+ */
+export function guarded(title: string, body: () => string): string {
+  try {
+    return body();
+  } catch (err) {
+    return errorBox(err, title);
+  }
+}
+
 /** An option of a select; `title` becomes its tooltip. */
 export function option(value: string, label: string, current: string, title?: string): string {
   const tip = title === undefined ? "" : ` title="${esc(title)}"`;
