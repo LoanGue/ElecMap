@@ -163,22 +163,34 @@ The impedance is seen between `a` and the ground, with the sources turned off (V
 | coupling `K1`              | mutual inductance `M_{K1}`         |
 | `E1` (VCVS), `H1` (CCVS)   | `A_{E1}`, `r_{H1}`                 |
 | `G1` (VCCS), `F1` (CCCS)   | `g_{G1}`, `\beta_{F1}`             |
-| op-amp `X1 … GAIN=… GBW=…` | `A_{X1}`, `\omega_{X1}`            |
+| op-amp `X1 … GAIN=… GBW=…` | `A_{X1}`, `\omega_{X1} = 2π·GBW/A` |
 
 A real op-amp makes the bandwidth appear:
 
 ```ts
-new ElecMap(`
+const amp = new ElecMap(`
 V1 in 0 AC 1
 R1 in n 1k
 Rf n out 10k
 X1 0 n out OPAMP GAIN=1e5 GBW=1e6
-`)
-  .symbolicTransferFunction("out")
-  .toLatex();
+`);
+amp.symbolicTransferFunction("out").toLatex();
 ```
 
 <div class="em-math">-\frac{R_{f} A_{X1} \omega_{X1}}{\omega_{X1} \left(R_{1} + R_{f} + R_{1} A_{X1}\right) + \left(R_{1} + R_{f}\right) s}</div>
+
+`ω_{X1}` is the open-loop pole, `2π·GBW/A`. In `substitute`, `X1` sets the gain with the GBW kept, so `ω_{X1}` follows, and `"X1.gbw"` sets the GBW in Hz:
+
+```ts
+const H = amp.symbolicTransferFunction("out"); // the circuit above
+H.symbols.map((s) => [s.name, s.value]);
+// [["R1", 1000], ["Rf", 10000], ["A_X1", 100000], ["omega_X1", 62.83]]
+H.substitute().cutoffFrequency(); // 90919 Hz   ≈ GBW / (1 + Rf/R1)
+H.substitute({ X1: 2e5 }).cutoffFrequency(); // 90914 Hz   gain doubled, GBW kept
+H.substitute({ "X1.gbw": 2e6 }).cutoffFrequency(); // 181838 Hz  GBW doubled
+```
+
+The input is the id of a source. A voltage input (`{ voltage: "in" }`) is not supported yet and throws `UNSUPPORTED`; the numeric `transferFunction` accepts it.
 
 ## Limits
 

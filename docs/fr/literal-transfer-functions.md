@@ -163,22 +163,34 @@ L'impédance est vue entre `a` et la masse, sources éteintes (V1 devient un fil
 | couplage `K1`                | inductance mutuelle `M_{K1}`       |
 | `E1` (VCVS), `H1` (CCVS)     | `A_{E1}`, `r_{H1}`                 |
 | `G1` (VCCS), `F1` (CCCS)     | `g_{G1}`, `\beta_{F1}`             |
-| ampli-op `X1 … GAIN=… GBW=…` | `A_{X1}`, `\omega_{X1}`            |
+| ampli-op `X1 … GAIN=… GBW=…` | `A_{X1}`, `\omega_{X1} = 2π·GBW/A` |
 
 Un amplificateur opérationnel réel fait apparaître la bande passante :
 
 ```ts
-new ElecMap(`
+const amp = new ElecMap(`
 V1 in 0 AC 1
 R1 in n 1k
 Rf n out 10k
 X1 0 n out OPAMP GAIN=1e5 GBW=1e6
-`)
-  .symbolicTransferFunction("out")
-  .toLatex();
+`);
+amp.symbolicTransferFunction("out").toLatex();
 ```
 
 <div class="em-math">-\frac{R_{f} A_{X1} \omega_{X1}}{\omega_{X1} \left(R_{1} + R_{f} + R_{1} A_{X1}\right) + \left(R_{1} + R_{f}\right) s}</div>
+
+`ω_{X1}` est le pôle en boucle ouverte, `2π·GBW/A`. Dans `substitute`, `X1` fixe le gain à GBW constant, donc `ω_{X1}` suit, et `"X1.gbw"` fixe le GBW en Hz :
+
+```ts
+const H = amp.symbolicTransferFunction("out"); // le circuit ci-dessus
+H.symbols.map((s) => [s.name, s.value]);
+// [["R1", 1000], ["Rf", 10000], ["A_X1", 100000], ["omega_X1", 62.83]]
+H.substitute().cutoffFrequency(); // 90919 Hz   ≈ GBW / (1 + Rf/R1)
+H.substitute({ X1: 2e5 }).cutoffFrequency(); // 90914 Hz   gain doublé, GBW constant
+H.substitute({ "X1.gbw": 2e6 }).cutoffFrequency(); // 181838 Hz  GBW doublé
+```
+
+L'entrée est l'id d'une source. Une entrée en tension (`{ voltage: "in" }`) n'est pas encore prise en charge et lève `UNSUPPORTED` ; la `transferFunction` numérique l'accepte.
 
 ## Limites
 
