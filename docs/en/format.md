@@ -72,7 +72,20 @@ A bare number after the nodes of a source is its DC value (`V1 a 0 5`). Phases a
 
 - `*` at the start of a line begins a comment; `;` and `$` begin inline comments. `$` counts only at the start of a word, with or without a following space: in `R1 a 0 1k $note` it starts a comment, in the node name `N$1` it does not. A title keeps its `$`: `.title Price $5 filter`, or the same text on the title line.
 - A line starting with `+` continues the previous line.
-- **Title line:** in classic SPICE the first line is always a title. ElecMap detects it automatically: the first line is a title only if it does not parse as an element. A first line that starts like an element (`V1 a 0 SIN(0 1 1k`, with its `)` missing) but fails to parse is still taken as the title, with a warning that gives the parse error. Force it with `compile(src, { spice: { titleLine: true } })`, or use `.title My circuit`.
+- **Title line:** in classic SPICE the first line is always a title. ElecMap detects it automatically: the first line is a title only if it does not parse as an element. A first line that starts like an element (`V1 a 0 SIN(0 1 1k`, with its `)` missing) but fails to parse is still taken as the title, with a warning that gives the parse error; so is a numbered three-word line with its value missing (`R1 a 0`). The other way round, a title that happens to parse as an element is read as one, and a warning flags it when the element name is not numbered (`R1`, `XU1` raise none). Force a title with `compile(src, { spice: { titleLine: true } })`, or use `.title My circuit`.
+
+  ```ts
+  import { parseSpice } from "elecmap";
+
+  const { circuit, warnings } = parseSpice(`Low pass filter 1kHz
+  V1 in 0 1
+  R1 in out 1k
+  C1 out 0 159n`);
+  circuit.components.map((c) => c.id); // ["Low", "V1", "R1", "C1"]: "Low" is an inductor
+  warnings;
+  // ['Line 1: read as element "Low"; if it is a title, start it with .title or pass titleLine: true']
+  ```
+
 - Nothing on an element line is silently dropped: an extra word (`R1 a 0 1k junk`), a parameter the element does not take (`M=` on a resistor, a misspelt `GWB=` on an op-amp), a waveform with too many arguments or a second waveform on one source raises a `PARSE_ERROR` that names it. The LTspice parameters ElecMap does not model are ignored with a warning instead (`R1: parameter Rser ignored (not modelled)`), so LTspice netlists still import: `TC`, `TC1`, `TC2` on resistors, `Rser`, `Rpar`, `Cpar`, `Lser` on capacitors, `Rser`, `Rpar`, `Cpar` on inductors.
 - `.end` stops parsing: the lines after it are ignored, with one warning in `circuit.parserWarnings`. Other directives (`.ac`, `.tran`, `.op`…) are ignored and reported in `circuit.parserWarnings`.
 - The ground node is `0`; `gnd` in any case (`gnd`, `GND`, `Gnd`…) is an alias, in SPICE netlists and JSON documents alike. Use `compile(src, { ground: "ref" })` to pick another name.

@@ -72,7 +72,20 @@ Un nombre seul après les nœuds d'une source est sa valeur continue (`V1 a 0 5`
 
 - `*` en début de ligne commence un commentaire ; `;` et `$` commencent des commentaires en fin de ligne. `$` ne compte qu'en début de mot, suivi ou non d'une espace : dans `R1 a 0 1k $note` il ouvre un commentaire, dans le nom de nœud `N$1` non. Un titre garde son `$` : `.title Price $5 filter`, ou le même texte sur la ligne de titre.
 - Une ligne commençant par `+` prolonge la ligne précédente.
-- **Ligne de titre :** en SPICE classique, la première ligne est toujours un titre. ElecMap la détecte automatiquement : la première ligne n'est un titre que si elle ne s'analyse pas comme un élément. Une première ligne qui commence comme un élément (`V1 a 0 SIN(0 1 1k`, sans sa `)`) mais ne s'analyse pas reste le titre, avec un avertissement qui donne l'erreur d'analyse. Forcez ce comportement avec `compile(src, { spice: { titleLine: true } })`, ou utilisez `.title My circuit`.
+- **Ligne de titre :** en SPICE classique, la première ligne est toujours un titre. ElecMap la détecte automatiquement : la première ligne n'est un titre que si elle ne s'analyse pas comme un élément. Une première ligne qui commence comme un élément (`V1 a 0 SIN(0 1 1k`, sans sa `)`) mais ne s'analyse pas reste le titre, avec un avertissement qui donne l'erreur d'analyse ; de même pour une ligne numérotée de trois mots à laquelle manque la valeur (`R1 a 0`). À l'inverse, un titre qui s'analyse par hasard comme un élément est lu comme tel, et un avertissement le signale quand le nom de l'élément n'est pas numéroté (`R1`, `XU1` n'en lèvent aucun). Forcez la ligne de titre avec `compile(src, { spice: { titleLine: true } })`, ou utilisez `.title My circuit`.
+
+  ```ts
+  import { parseSpice } from "elecmap";
+
+  const { circuit, warnings } = parseSpice(`Low pass filter 1kHz
+  V1 in 0 1
+  R1 in out 1k
+  C1 out 0 159n`);
+  circuit.components.map((c) => c.id); // ["Low", "V1", "R1", "C1"] : "Low" est une inductance
+  warnings;
+  // ['Line 1: read as element "Low"; if it is a title, start it with .title or pass titleLine: true']
+  ```
+
 - Rien n'est ignoré en silence sur une ligne d'élément : un mot en trop (`R1 a 0 1k junk`), un paramètre que l'élément ne prend pas (`M=` sur une résistance, un `GWB=` mal orthographié sur un ampli-op), une forme d'onde avec trop d'arguments ou une seconde forme d'onde sur une même source lève une `PARSE_ERROR` qui le nomme. Les paramètres LTspice qu'ElecMap ne modélise pas sont ignorés avec un avertissement (`R1: parameter Rser ignored (not modelled)`), pour que les netlists LTspice restent importables : `TC`, `TC1`, `TC2` sur les résistances, `Rser`, `Rpar`, `Cpar`, `Lser` sur les condensateurs, `Rser`, `Rpar`, `Cpar` sur les inductances.
 - `.end` arrête l'analyse : les lignes qui le suivent sont ignorées, avec un avertissement dans `circuit.parserWarnings`. Les autres directives (`.ac`, `.tran`, `.op`…) sont ignorées et signalées dans `circuit.parserWarnings`.
 - Le nœud de masse est `0` ; `gnd` quelle que soit sa casse (`gnd`, `GND`, `Gnd`…) en est un alias, dans les netlists SPICE comme dans les documents JSON. Utilisez `compile(src, { ground: "ref" })` pour choisir un autre nom.
