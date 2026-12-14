@@ -2,6 +2,7 @@
  * Monte-Carlo tolerance analysis: the circuit analysed many times with every
  * toleranced component drawn at random within its tolerance.
  */
+import { ElecMapError } from "./core/errors";
 import type { ElecMap } from "./ElecMap";
 import type { BodeOptions, BodePlot, OutputSpec, TransferOptions } from "./analysis/transfer";
 
@@ -171,6 +172,32 @@ export function drawDeviation(random: () => number, distribution: ToleranceDistr
   const u = 1 - random();
   const v = random();
   return (Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v)) / 3;
+}
+
+/**
+ * A drawn value inside the domain of its field: a draw outside it (k > 1, R ≤ 0)
+ * is drawn again, so the distribution is truncated to the valid values.
+ */
+export function drawValid(
+  f: {
+    key: string;
+    id: string;
+    name: string;
+    value: number;
+    tolerance: number;
+    valid: (v: number) => boolean;
+  },
+  deviation: () => number,
+): number {
+  for (let attempt = 0; attempt < 1000; attempt++) {
+    const v = f.value * (1 + f.tolerance * deviation());
+    if (f.valid(v)) return v;
+  }
+  throw new ElecMapError(
+    "INVALID_ARGUMENT",
+    `Tolerance of "${f.key}" draws almost no valid value around ${f.value}`,
+    { componentId: f.id, field: f.name },
+  );
 }
 
 function statistics(nominal: number, values: number[]): MonteCarloStatistics {
