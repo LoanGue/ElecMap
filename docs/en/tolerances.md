@@ -186,4 +186,21 @@ For each run and each toleranced field of nominal value `p`, ElecMap draws a dev
 - uniform: `d` uniform in [−1, 1];
 - gaussian: `d` normal with σ = 1/3 (Box-Muller transform).
 
+A drawn value outside the valid range of its field (a coupling coefficient above 1, a resistance of 0 or less) is drawn again, so the distribution is truncated to the valid values. On an ideal transformer, k = 1 ± 5 % gives values in [0.95, 1] only:
+
+```ts
+const transformer = new ElecMap(`
+V1 in 0 AC 1
+R1 in a 10
+L1 a 0 1m
+L2 b 0 1m
+K1 L1 L2 1
+R2 b 0 1g
+`);
+const k = transformer
+  .monteCarlo({ tolerances: { K1: 0.05 }, runs: 200 })
+  .statistics((c) => c.components().find((x) => x.id === "K1")?.k);
+[k.min, k.max, k.mean]; // [0.9503, 0.9997, 0.9729]
+```
+
 The random numbers come from mulberry32, a small 32-bit generator seeded by `seed`. The runs are drawn when `monteCarlo` is called, but each circuit is compiled only when an analysis needs it, and then kept: drawing 10 000 runs is instant, and each run then costs one analysis. On the RC filter above, 200 cut-off frequencies take about 0.1 s, and the 200 Bode plots of the Sallen-Key about 0.07 s.

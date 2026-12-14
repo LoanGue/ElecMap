@@ -84,6 +84,14 @@ s.normalized; // -0.2830  = −(ωRC)² / (1 + (ωRC)²)
 rc.sensitivity("out", "C1").derivative; // 0   en continu, le condensateur est ouvert
 ```
 
+À une fréquence, une source varie par son amplitude AC (champ `"ac"`), car sa valeur continue n'a aucun effet sur le phaseur. Quand `at` désigne la source comme `input`, l'amplitude qui varie est l'`amplitude` de `at` :
+
+```ts
+rc.sensitivity("out", "V1", { at: { freq: 1000 } });
+// { id: "V1", field: "ac", value: 1, output: 0.8467, derivative: 0.8467, normalized: 1 }
+rc.sensitivity("out", "V1", { at: { freq: 1000 }, field: "dc" }).derivative; // 0
+```
+
 ## N'importe quelle grandeur
 
 La sortie peut aussi être une fonction qui calcule un nombre quelconque à partir du circuit : une fréquence de coupure, un facteur de qualité, un gain ou une puissance. La fonction reçoit une copie modifiée du circuit :
@@ -172,5 +180,20 @@ La résistance de collecteur RC n'a pas d'effet sur Ic tant que le transistor re
 ## Méthode de calcul
 
 La dérivée est calculée par différences centrées avec extrapolation de Richardson. ElecMap évalue la sortie en `p ± h` et `p ± h/2`, avec `h = 10⁻³·|p|` (ou 10⁻³ quand `p = 0`), puis combine les résultats : `(4·D(h/2) − D(h)) / 3`. L'erreur de troncature est d'ordre h⁴. Les résultats sont précis à environ 10 chiffres significatifs sur les circuits linéaires, et à la tolérance de convergence de Newton-Raphson (environ 6 chiffres) sur les circuits non linéaires.
+
+En limite du domaine d'un champ, un côté du pas sort de la plage valide : un coefficient de couplage ne peut pas dépasser 1, une résistance série ne peut pas être négative. La différence est alors décentrée, `D(h) = (y(p ± h) − y(p)) / ±h`, extrapolée en `2·D(h/2) − D(h)` (erreur d'ordre h²) :
+
+```ts
+const transformer = new ElecMap(`
+V1 in 0 AC 1
+R1 in a 10
+L1 a 0 1m
+L2 b 0 1m
+K1 L1 L2 1
+R2 b 0 1g
+`);
+transformer.sensitivity("b", "K1", { at: { freq: 1000 } });
+// { id: "K1", field: "k", value: 1, output: 0.5320, derivative: 0.5320, normalized: 1 }
+```
 
 Chaque sensibilité coûte quatre analyses d'une copie modifiée, et le circuit lui-même n'est pas modifié. `sensitivities` répète ce calcul pour chaque composant. Un paramètre de composant non renseigné (une diode sans `IS`) varie autour de sa valeur SPICE par défaut.

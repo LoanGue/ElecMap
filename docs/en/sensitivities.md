@@ -84,6 +84,14 @@ s.normalized; // -0.2830  = −(ωRC)² / (1 + (ωRC)²)
 rc.sensitivity("out", "C1").derivative; // 0   in DC the capacitor is open
 ```
 
+At a frequency, a source varies by its AC amplitude (field `"ac"`), since its DC value has no effect on the phasor. When `at` names the source as `input`, the varied amplitude is the `amplitude` of `at`:
+
+```ts
+rc.sensitivity("out", "V1", { at: { freq: 1000 } });
+// { id: "V1", field: "ac", value: 1, output: 0.8467, derivative: 0.8467, normalized: 1 }
+rc.sensitivity("out", "V1", { at: { freq: 1000 }, field: "dc" }).derivative; // 0
+```
+
 ## Any quantity
 
 The output can also be a function that computes any number from the circuit. Pass a cut-off frequency, a Q factor, a gain or a power. The function receives a modified copy of the circuit:
@@ -172,5 +180,20 @@ The collector resistor RC has no effect on Ic as long as the transistor stays in
 ## How it is computed
 
 The derivative is computed by central differences with Richardson extrapolation. ElecMap evaluates the output at `p ± h` and `p ± h/2`, with `h = 10⁻³·|p|` (or 10⁻³ when `p = 0`), and combines the results: `(4·D(h/2) − D(h)) / 3`. The truncation error is of order h⁴. Results are accurate to about 10 significant digits on linear circuits, and to the convergence tolerance of Newton-Raphson (about 6 digits) on non-linear ones.
+
+At a bound of the field, one side of the step leaves the valid range: a coupling coefficient cannot exceed 1, a series resistance cannot be negative. The difference is then one-sided, `D(h) = (y(p ± h) − y(p)) / ±h`, extrapolated as `2·D(h/2) − D(h)` (error of order h²):
+
+```ts
+const transformer = new ElecMap(`
+V1 in 0 AC 1
+R1 in a 10
+L1 a 0 1m
+L2 b 0 1m
+K1 L1 L2 1
+R2 b 0 1g
+`);
+transformer.sensitivity("b", "K1", { at: { freq: 1000 } });
+// { id: "K1", field: "k", value: 1, output: 0.5320, derivative: 0.5320, normalized: 1 }
+```
 
 Each sensitivity costs four analyses of a modified copy, and the circuit itself is not changed. `sensitivities` repeats this for every component. A device parameter that is not set (a diode without `IS`) is varied around its SPICE default.

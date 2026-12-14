@@ -186,4 +186,21 @@ Pour chaque tirage et chaque champ tolérancé de valeur nominale `p`, ElecMap t
 - uniforme : `d` uniforme dans [−1, 1] ;
 - gaussienne : `d` normal de σ = 1/3 (transformation de Box-Muller).
 
+Une valeur tirée hors de la plage valide de son champ (un coefficient de couplage supérieur à 1, une résistance nulle ou négative) est tirée à nouveau : la loi est tronquée aux valeurs valides. Sur un transformateur idéal, k = 1 ± 5 % ne donne que des valeurs dans [0,95, 1] :
+
+```ts
+const transformer = new ElecMap(`
+V1 in 0 AC 1
+R1 in a 10
+L1 a 0 1m
+L2 b 0 1m
+K1 L1 L2 1
+R2 b 0 1g
+`);
+const k = transformer
+  .monteCarlo({ tolerances: { K1: 0.05 }, runs: 200 })
+  .statistics((c) => c.components().find((x) => x.id === "K1")?.k);
+[k.min, k.max, k.mean]; // [0.9503, 0.9997, 0.9729]
+```
+
 Les nombres aléatoires viennent de mulberry32, un petit générateur 32 bits initialisé par `seed`. Les tirages sont faits à l'appel de `monteCarlo`, mais chaque circuit n'est compilé que lorsqu'une analyse en a besoin, puis conservé : tirer 10 000 circuits est instantané, et chaque tirage coûte ensuite une analyse. Sur le filtre RC ci-dessus, 200 fréquences de coupure prennent environ 0,1 s, et les 200 diagrammes de Bode du Sallen-Key environ 0,07 s.
