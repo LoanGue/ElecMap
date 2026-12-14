@@ -113,16 +113,27 @@ export class SymbolicTransferFunction {
    * circuit values by default, overridden by `values` (keyed by component id;
    * a shared symbol takes the value given to any of its components).
    *
+   * An op-amp with `GBW` has two symbols, `A_X1` and `ω_X1 = 2π·GBW/A`: `X1`
+   * sets its gain with the GBW kept (`ω_X1` follows), `"X1.gbw"` its GBW in Hz.
+   *
    * @example
    * ```ts
    * H.substitute().naturalFrequency(); // 1073.0   (netlist values)
    * H.substitute({ C1: 20e-9 }).qFactor(); // 0.7071   (C1 changed, others from the netlist)
+   * // With an op-amp X1: its gain (GBW kept), then its GBW in Hz.
+   * H.substitute({ X1: 2e5, "X1.gbw": 2e6 });
    * ```
    */
   substitute(values: Readonly<Record<string, number>> = {}): TransferFunction {
     const ids = (sym: CircuitSymbol) => [sym.id, ...(sym.shared ?? [])];
     const valueOf = (sym: CircuitSymbol) => {
-      const given = [...new Set(ids(sym).flatMap((id) => values[id] ?? []))];
+      const given = [
+        ...new Set(
+          ids(sym).flatMap(
+            (id) => (sym.kind === "pole" ? opampPole(this.symbols, id, values) : values[id]) ?? [],
+          ),
+        ),
+      ];
       if (given.length > 1) {
         throw new ElecMapError(
           "INVALID_ARGUMENT",
@@ -133,9 +144,11 @@ export class SymbolicTransferFunction {
       return given[0] ?? sym.value;
     };
     const vals = [0, ...this.symbols.map(valueOf)];
-    for (const id of Object.keys(values)) {
-      if (!this.symbols.some((sym) => ids(sym).includes(id))) {
-        throw new ElecMapError("NOT_FOUND", `"${id}" is not a symbol of this expression`, {
+    for (const key of Object.keys(values)) {
+      const gbw = key.endsWith(".gbw");
+      const id = gbw ? key.slice(0, -4) : key;
+      if (!this.symbols.some((sym) => (!gbw || sym.kind === "pole") && ids(sym).includes(id))) {
+        throw new ElecMapError("NOT_FOUND", `"${key}" is not a symbol of this expression`, {
           componentId: id,
         });
       }
@@ -291,6 +304,28 @@ export class SymbolicTransferFunction {
   }
 }
 
+/**
+ * Pole `ω = 2π·GBW/A` of op-amp `id` for the substituted gain (`id`) and GBW
+ * (`"id.gbw"`, Hz), each defaulting to its circuit value; `undefined` when
+ * neither is given.
+ */
+function opampPole(
+  symbols: readonly CircuitSymbol[],
+  id: string,
+  values: Readonly<Record<string, number>>,
+): number | undefined {
+  const gain = values[id];
+  const gbw = values[`${id}.gbw`];
+  if (gain === undefined && gbw === undefined) return undefined;
+  const of = (kind: string) =>
+    symbols.find(
+      (s) => s.kind === kind && (s.id === id || s.shared?.includes(id)),
+    ) as CircuitSymbol;
+  const a0 = of("gain").value;
+  const a = gain ?? a0;
+  return (2 * Math.PI * (gbw ?? (of("pole").value * a0) / (2 * Math.PI))) / a;
+}
+
 // ------------------------------------------------------------------ computation
 
 /** Options for {@link symbolicTransferFunction}. */
@@ -370,6 +405,12 @@ export function symbolicTransferFunction(
   system: MnaSystem,
   options: SymbolicTransferOptions,
 ): SymbolicTransferFunction {
+  if (typeof options.input === "object") {
+    throw new ElecMapError(
+      "UNSUPPORTED",
+      "A symbolic transfer function from a voltage input ({ voltage }) is not supported yet: give the id of the source that drives the circuit, or use the numeric transferFunction",
+    );
+  }
   const input = resolveInput(system, options.input);
   const sym = new SymbolicSystem(system, options);
   const { form, label } = outputSymForm(sym, options.output, input);
