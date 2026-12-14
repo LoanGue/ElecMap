@@ -7,11 +7,9 @@ import type { AscOptions } from "./format/asc";
 import type { CirOptions } from "./format/cir";
 import type { CircuitFormat, FormatOutput } from "./format/exchange";
 import { ElecMapError } from "./core/errors";
-import { COMPONENT_CATALOG } from "./format/catalog";
 import type { CircuitJSON, ComponentJSON, NodeName } from "./format/types";
 import type { Complex } from "./math/complex";
 import { MnaSystem } from "./mna/system";
-import { bjtParams, diodeParams, mosfetParams } from "./mna/devices";
 import { operatingPoint } from "./analysis/dc";
 import type { DcOptions } from "./analysis/dc";
 import { acAnalysis, acSweep } from "./analysis/ac";
@@ -27,6 +25,7 @@ import type { SchematicLayout } from "./render/layout";
 import { renderSvg } from "./render/svg";
 import { MonteCarlo, drawDeviation, seededRandom } from "./montecarlo";
 import type { MonteCarloOptions, MonteCarloSample } from "./montecarlo";
+import { defaultField, fieldOf, fieldValue } from "./analysis/fields";
 import { symbolicImpedance, symbolicTransferFunction } from "./symbolic/transfer";
 import type { SymbolicTransferFunction, SymbolicTransferOptions } from "./symbolic/transfer";
 import type { SymbolicOptions } from "./symbolic/system";
@@ -926,28 +925,6 @@ export class ElecMap {
   }
 }
 
-/** Component and field of `setValue(id, …, field)`, validated. */
-function fieldOf(doc: CircuitJSON, id: string, field?: string): [ComponentJSON, string] {
-  const comp = doc.components.find((c) => c.id === id);
-  if (!comp) throw new ElecMapError("NOT_FOUND", `Unknown component "${id}"`, { componentId: id });
-  const key = field ?? defaultField(comp);
-  if (!(key in comp) && key !== "dc" && !(key in COMPONENT_CATALOG[comp.type].numbers)) {
-    throw new ElecMapError("INVALID_ARGUMENT", `Component "${id}" has no field "${key}"`, {
-      componentId: id,
-      field: key,
-    });
-  }
-  return [comp, key];
-}
-
-/** Current numeric value of a field (missing `dc` = 0, other missing fields: catalogue default). */
-function fieldValue(comp: ComponentJSON, key: string): number | undefined {
-  const v = (comp as unknown as Record<string, unknown>)[key];
-  if (typeof v === "number") return v;
-  if (key === "dc" && v === undefined) return 0;
-  return resolvedValue(comp, key);
-}
-
 function resolveSingleSource(circuit: CompiledCircuit): string {
   const sources = circuit.components.filter((c) => c.type === "vsource" || c.type === "isource");
   if (sources.length !== 1) {
@@ -957,46 +934,6 @@ function resolveSingleSource(circuit: CompiledCircuit): string {
     );
   }
   return (sources[0] as ComponentJSON).id;
-}
-
-function defaultField(c: ComponentJSON): string {
-  switch (c.type) {
-    case "resistor":
-    case "capacitor":
-    case "inductor":
-      return "value";
-    case "vsource":
-    case "isource":
-      return "dc";
-    case "coupling":
-      return "k";
-    case "opamp":
-      return "gain";
-    case "switch":
-      return "ron";
-    case "diode":
-      return "is";
-    case "bjt":
-      return "bf";
-    case "mosfet":
-      return "w";
-    default:
-      return "gain";
-  }
-}
-
-/** Field value, with the SPICE default of device parameters that are not set. */
-function resolvedValue(comp: ComponentJSON, key: string): number | undefined {
-  const params =
-    comp.type === "diode"
-      ? diodeParams(comp)
-      : comp.type === "bjt"
-        ? bjtParams(comp)
-        : comp.type === "mosfet"
-          ? { ...mosfetParams(comp), w: comp.w ?? 100e-6, l: comp.l ?? 100e-6 }
-          : undefined;
-  const v = (params as Record<string, unknown> | undefined)?.[key];
-  return typeof v === "number" ? v : undefined;
 }
 
 /** Output of {@link ElecMap.sensitivity} as a function of a circuit. */
